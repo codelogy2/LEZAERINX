@@ -1,0 +1,181 @@
+
+"""سرویس محاسبات وزن؛ مستقل از API و رابط کاربری."""
+
+from __future__ import annotations
+
+import math
+from time import perf_counter
+
+from golddesign.core.area_calculator import ANNOTATION_ENTITY_TYPES, calculate_dxf_area
+from golddesign.materials.material_loader import load_all_densities
+
+
+class CalculationError(ValueError):
+    """خطای محاسبه همراه با مرحلهٔ وقوع (density | weight)."""
+
+    def __init__(self, message: str, stage: str):
+        super().__init__(message)
+        self.stage = stage
+
+
+def calculate_volume(area_mm2: float, thickness_mm: float) -> float:
+    """حجم قطعه را بر حسب سانتی‌متر مکعب محاسبه می‌کند."""
+
+    if not math.isfinite(area_mm2) or area_mm2 <= 0:
+        raise ValueError("مساحت باید عددی بزرگ‌تر از صفر باشد.")
+
+    if not math.isfinite(thickness_mm) or thickness_mm <= 0:
+        raise ValueError("ضخامت باید عددی بزرگ‌تر از صفر باشد.")
+
+    return (area_mm2 * thickness_mm) / 1000.0
+
+
+def calculate_weight(volume_cm3: float, density_g_cm3: float) -> float:
+    """وزن را بر حسب گرم محاسبه می‌کند."""
+
+    if not math.isfinite(volume_cm3) or volume_cm3 <= 0:
+        raise ValueError("حجم باید عددی بزرگ‌تر از صفر باشد.")
+
+    if not math.isfinite(density_g_cm3) or density_g_cm3 <= 0:
+        raise ValueError("چگالی باید عددی بزرگ‌تر از صفر باشد.")
+
+    return volume_cm3 * density_g_cm3
+
+
+def calculate_dxf_weight(
+    file_path: str,
+    thickness_mm: float,
+    material_id: str,
+    unit_override: str | None = None,
+) -> dict:
+    """
+    فایل DXF را تحلیل می‌کند و حجم و وزن ماده انتخاب‌شده را برمی‌گرداند.
+
+    چگالی مواد از دو منبع دریافت می‌شود:
+        1. مواد پیش‌فرض پروژه
+        2. مواد سفارشی ذخیره‌شده در دیتابیس SQLite
+
+    زمان هر مرحله (timings_ms) و بررسی‌های اعتبار (checks) از اجرای واقعی
+    همین تابع اندازه‌گیری می‌شوند؛ مقدار نمایشی یا ساختگی نیستند.
+    """
+
+    t0 = perf_counter()
+    timings: dict[str, float] = {}
+
+    # دریافت چگالی ماده انتخاب‌شده.
+    t = perf_counter()
+
+    # تمام چگالی‌های پیش‌فرض و سفارشی را بارگذاری می‌کنیم.
+    all_densities = load_all_densities()
+
+    # بررسی وجود ماده انتخاب‌شده.
+    if material_id not in all_densities:
+        raise CalculationError(
+            f"شناسه ماده «{material_id}» در فهرست مواد وجود ندارد.", "density"
+        )
+
+    density = all_densities[material_id]
+    timings["density_ms"] = (perf_counter() - t) * 1000
+
+    # تحلیل فایل DXF و محاسبه مساحت (شامل زمان‌های جزئی خود موتور هندسی).
+    area = calculate_dxf_area(
+        file_path,
+        unit_override=unit_override
+    )
+    timings.update(area.timings_ms)
+
+    # محاسبه حجم و وزن.
+    t = perf_counter()
+    try:
+        volume = calculate_volume(
+            area.area_mm2,
+            thickness_mm
+        )
+        weight = calculate_weight(
+            volume,
+            density
+        )
+    except ValueError as exc:
+        raise CalculationError(str(exc), "weight") from exc
+    timings["weight_ms"] = (perf_counter() - t) * 1000
+
+    # بررسی اعتبار نتایج.
+    t = perf_counter()
+    checks = _validate_results(area, thickness_mm, density, volume, weight)
+    warnings = list(area.warnings)
+    warnings.extend(c["message"] for c in checks if not c["ok"])
+    timings["validation_ms"] = (perf_counter() - t) * 1000
+    timings["pipeline_ms"] = (perf_counter() - t0) * 1000
+
+    return {
+        "file_name": area.file_name,
+        "drawing_unit": area.drawing_unit,
+        "unit_to_mm": area.unit_to_mm,
+        "unit_source": "manual" if unit_override else "header",
+        "area_mm2": area.area_mm2,
+        "gross_area_mm2": area.gross_area_mm2,
+        "void_area_mm2": area.void_area_mm2,
+        "thickness_mm": thickness_mm,
+        "volume_cm3": volume,
+        "material_id": material_id,
+        "density_g_cm3": density,
+        "weight_g": weight,
+        "closed_entities": area.closed_entities,
+        "assembled_contours": area.assembled_contours,
+        "open_entities": area.open_entities,
+        "ignored_entities": area.ignored_entities,
+        "invalid_entities": area.invalid_entities,
+        "outer_count": area.outer_count,
+        "hole_count": area.hole_count,
+        "island_count": area.island_count,
+        "max_depth": area.max_depth,
+        "bbox_mm": area.bbox_mm,
+        "entity_counts": area.entity_counts,
+        "ignored_by_type": area.ignored_by_type,
+        # موجودیت‌های ممکن‌الهندسه که پشتیبانی نمی‌شوند (حاشیه‌نویسی‌ها حساب نمی‌شوند).
+        "unsupported_ignored": sum(
+            n for kind, n in area.ignored_by_type.items()
+            if kind not in ANNOTATION_ENTITY_TYPES
+        ),
+        "warnings": warnings,
+        "notes": area.notes,
+        "checks": checks,
+        "timings_ms": timings,
+    }
+
+
+def _validate_results(area, thickness_mm, density, volume, weight) -> list[dict]:
+    """بررسی‌های منطقی واقعی روی نتیجهٔ محاسبه؛ هر مورد ok/خطا و پیام دارد."""
+
+    checks = []
+
+    finite = all(
+        math.isfinite(v) and v > 0
+        for v in (area.area_mm2, thickness_mm, density, volume, weight)
+    )
+    checks.append({
+        "id": "finite_positive",
+        "label": "مساحت، حجم، چگالی و وزن عددی، متناهی و مثبت‌اند",
+        "ok": finite,
+        "message": "یکی از نتایج عددی نامعتبر است.",
+    })
+
+    if area.bbox_mm:
+        width = area.bbox_mm[2] - area.bbox_mm[0]
+        height = area.bbox_mm[3] - area.bbox_mm[1]
+        within_box = area.area_mm2 <= width * height * (1 + 1e-9)
+        checks.append({
+            "id": "area_within_bbox",
+            "label": "مساحت خالص از مساحت کادر محیطی بیشتر نیست",
+            "ok": within_box,
+            "message": "مساحت خالص از کادر محیطی هندسه بزرگ‌تر شد؛ ساختار نقشه را بررسی کنید.",
+        })
+
+    checks.append({
+        "id": "net_not_above_gross",
+        "label": "مساحت خالص از مساحت ناخالص (قبل از کسر حفره‌ها) بیشتر نیست",
+        "ok": area.area_mm2 <= area.gross_area_mm2 * (1 + 1e-9),
+        "message": "مساحت خالص از مساحت ناخالص بیشتر شد؛ ساختار کانتورها را بررسی کنید.",
+    })
+
+    return checks
