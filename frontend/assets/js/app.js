@@ -467,6 +467,8 @@ function fillResult(d) {
   $("empty-state").hidden = true; $("result").hidden = false;
   const targetMode = d.mode === "target_weight";
   const m = state.materials[d.material_id];
+  // مقدار عددی فقط در گره مقدار قرار می‌گیرد؛ واحد g در HTML یک‌بار و جداگانه نمایش داده می‌شود.
+  $("weight-value").textContent = nf(d.weight_g, 4);
   $("weight-material").textContent = bidi(m ? m.label + " · " + (m.kind_label || "") : d.material_id);
   $("thickness-value").textContent = nf(d.thickness_mm, 3);
   $("density-value").textContent = nf(d.density_g_cm3, 4);
