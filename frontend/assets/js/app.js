@@ -132,7 +132,7 @@ const STAGES = [
   { id: "contours", title: "بررسی کانتورها و مرزهای بسته" },
   { id: "area", title: "محاسبه مساحت خالص (با کسر نواحی داخلی)" },
   { id: "density", title: "دریافت چگالی ماده انتخاب‌شده" },
-  { id: "weight", title: "محاسبه حجم و وزن / ضخامت" },
+  { id: "weight", title: "محاسبه حجم و وزن" },
   { id: "validate", title: "بررسی هشدارها و اعتبار نتایج" },
   { id: "result", title: "نمایش نتیجه نهایی" },
 ];
@@ -427,22 +427,9 @@ $("material").addEventListener("change", updateDensity);
 /* ---------------- اجرای تحلیل و انیمیشن مراحل ---------------- */
 function setBusy(on) {
   state.busy = on;
-  const targetMode = $("calculation-mode").value === "target";
-
-  // هنگام ارسال درخواست، ورودی‌های مؤثر بر محاسبه ثابت می‌مانند تا
-  // وضعیت فرم با پارامترهایی که به Backend فرستاده شده‌اند یکسان باشد.
-  ["calculate-btn", "calculation-mode", "dxf-file", "unit", "material"].forEach((id) => {
-    $(id).disabled = on;
-  });
-  document.querySelectorAll("[data-calculation-mode]").forEach((button) => {
-    button.disabled = on;
-  });
-  $("thickness").disabled = on || targetMode;
-  $("target-weight").disabled = on || !targetMode;
-
-  $("calculate-btn-label").textContent = on
-    ? "در حال تحلیل…"
-    : (targetMode ? "محاسبه ضخامت موردنیاز" : "محاسبه وزن");
+  $("calculate-btn").disabled = on;
+  $("calculate-btn").querySelector("span").textContent = on ? "در حال تحلیل…" : "محاسبه وزن";
+  ["dxf-file", "unit", "material", "thickness"].forEach((id) => { $(id).disabled = on; });
 }
 function geoPhase(phase) { gGeo.dataset.phase = phase; }
 async function revealPaths(totalMs) {
@@ -470,16 +457,8 @@ function countUp(el, value, digits, ms = 650) {
 function fillResult(d) {
   $("empty-state").hidden = true; $("result").hidden = false;
   const m = state.materials[d.material_id];
-  const targetMode = d.mode === "target_weight";
-  $("weight-caption").textContent = targetMode ? "وزن محاسبه‌شده" : "وزن نظری";
-  $("result-heading").textContent = targetMode ? "نتیجه محاسبه ضخامت" : "نتیجه محاسبه وزن";
-  $("result-subheading").textContent = targetMode
-    ? "ضخامت لازم برای رسیدن به وزن هدف؛ وزن محاسبه‌شده باید با هدف منطبق باشد."
-    : "مساحت خالص، حجم و وزن نظری بر اساس ضخامت ورق.";
-  $("target-weight-result-row").hidden = !targetMode;
-  $("target-weight-result-value").textContent = targetMode ? nf(d.target_weight_g, 4) : "—";
   $("weight-material").textContent = bidi(m ? `${m.label} · ${m.kind_label || ""}` : d.material_id);
-  $("thickness-value").textContent = nf(d.thickness_mm, targetMode ? 6 : 3);
+  $("thickness-value").textContent = nf(d.thickness_mm, 3);
   $("density-value").textContent = nf(d.density_g_cm3, 4);
   $("gross-value").textContent = nf(d.gross_area_mm2, 4);
   $("void-value").textContent = nf(d.void_area_mm2, 4);
@@ -504,21 +483,12 @@ async function runAnalysis(event) {
   event.preventDefault();
   if (state.busy) return;
   const err = $("form-error"); err.textContent = "";
-  const file = state.file;
-  const mode = $("calculation-mode").value;
-  const thickness = Number($("thickness").value);
-  const targetWeight = Number($("target-weight").value);
-  const material = $("material").value;
+  const file = state.file, thickness = Number($("thickness").value), material = $("material").value;
   const fail = (m) => { err.textContent = m; log(m, "error"); };
-
   if (!file) return fail("ابتدا فایل DXF را انتخاب کنید.");
   if (!Number.isFinite(file.size) || file.size > MAX_FILE_BYTES) return fail("حجم فایل از سقف ۲۰ مگابایت بیشتر است.");
   if (!file.name.toLowerCase().endsWith(".dxf")) return fail("فقط فایل با پسوند DXF پذیرفته می‌شود.");
-  if (mode === "target") {
-    if (!Number.isFinite(targetWeight) || targetWeight <= 0) return fail("وزن هدف باید عددی بزرگ‌تر از صفر باشد.");
-  } else {
-    if (!Number.isFinite(thickness) || thickness <= 0) return fail("ضخامت باید عددی بزرگ‌تر از صفر باشد.");
-  }
+  if (!Number.isFinite(thickness) || thickness <= 0) return fail("ضخامت باید عددی بزرگ‌تر از صفر باشد.");
   if (!material) return fail("جنس قطعه را انتخاب کنید.");
   if (state.geometry?.geometry_status === "empty") return fail("هندسهٔ قابل‌محاسبه‌ای در فایل نیست.");
 
@@ -526,46 +496,18 @@ async function runAnalysis(event) {
   const t0 = performance.now();
   setStage("read", "active"); setOps("busy", "در حال تحلیل…");
   const mat = state.materials[material];
-  const inputSummary = mode === "target"
-    ? `وزن هدف ${nf(targetWeight, 4)} g`
-    : `ضخامت ${nf(thickness, 3)} mm`;
-  log(`شروع تحلیل: ${file.name} · ${inputSummary} · ماده «${mat?.label || material}».`);
+  log(`شروع تحلیل: ${file.name} · ضخامت ${nf(thickness, 3)} mm · ماده «${mat?.label || material}».`);
   if (state.geometry) { geoPhase("draw"); gGeo.querySelectorAll(".c").forEach((p) => p.classList.add("pending")); }
 
   const body = new FormData();
-  body.append("file", file);
-  body.append("material_id", material);
-  body.append("unit_override", $("unit").value);
-  if (mode === "target") body.append("target_weight_g", String(targetWeight));
-  else body.append("thickness_mm", String(thickness));
-
+  body.append("file", file); body.append("thickness_mm", String(thickness)); body.append("material_id", material); body.append("unit_override", $("unit").value);
   let data;
-  try {
-    const endpoint = mode === "target" ? "/api/calculate-target" : "/api/calculate";
-    data = await api(endpoint, { method: "POST", body });
-  } catch (error) {
+  try { data = await api("/api/calculate", { method: "POST", body }); }
+  catch (error) {
     stageFailed(error.stage || "read", error.message);
     if (state.geometry) { geoPhase("fill"); gGeo.querySelectorAll(".c").forEach((p) => p.classList.remove("pending")); }
     err.textContent = error.message; log(`تحلیل ناموفق بود: ${error.message}`, "error");
     setBusy(false); return;
-  }
-
-  // یکسان‌سازی نام فیلدها برای نمایش مشترک نتیجه در هر دو حالت.
-  if (mode === "target") {
-    if (!Number.isFinite(data.required_thickness_mm) || data.required_thickness_mm <= 0 ||
-        !Number.isFinite(data.target_weight_g) || data.target_weight_g <= 0 ||
-        !Number.isFinite(data.calculated_weight_g) || data.calculated_weight_g <= 0) {
-      setOps("error", "پاسخ سرور ناقص است");
-      err.textContent = "پاسخ حالت وزن هدف از سرور کامل یا معتبر نیست؛ نسخه Backend را بررسی کنید.";
-      log(err.textContent, "error");
-      setBusy(false);
-      return;
-    }
-    data.mode = "target_weight";
-    data.thickness_mm = data.required_thickness_mm;
-    data.weight_g = data.calculated_weight_g;
-  } else {
-    data.mode = "fixed_thickness";
   }
 
   // حداقل زمان نمایش: فقط پس از رسیدن پاسخ واقعی و فقط به اندازهٔ لازم برای خوانایی مراحل.
@@ -583,14 +525,8 @@ async function runAnalysis(event) {
     contours: [`بسته ${data.closed_entities} · مونتاژشده از قطعات باز ${data.assembled_contours} · خارجی ${data.outer_count} · حفره ${data.hole_count} · جزیره ${data.island_count}${data.invalid_entities ? ` · نامعتبر/ردشده ${data.invalid_entities}` : ""}`, T.assemble_ms, data.invalid_entities ? "warn" : "ok"],
     area: [`ناخالص ${nf(data.gross_area_mm2, 4)} − حفره‌ها ${nf(data.void_area_mm2, 4)} = خالص ${nf(data.area_mm2, 4)} mm²`, T.nesting_ms, "ok"],
     density: [`${mat?.label || data.material_id} · ${nf(data.density_g_cm3, 4)} g/cm³`, T.density_ms, "ok"],
-    weight: [
-      mode === "target"
-        ? `وزن هدف ${nf(data.target_weight_g, 4)} g · ضخامت موردنیاز ${nf(data.thickness_mm, 6)} mm`
-        : `حجم ${nf(data.volume_cm3, 6)} cm³ · وزن نظری ${nf(data.weight_g, 4)} g`,
-      T.weight_ms,
-      "ok"
-    ],
-    validate: [`${checksOk}/${(data.checks || []).length} بررسی موفق · ${(data.warnings || []).length} هشدار`, T.validation_ms, (data.warnings || []).length || failedChecks.length ? "warn" : "ok"],
+    weight: [`حجم ${nf(data.volume_cm3, 6)} cm³ · وزن ${nf(data.weight_g, 4)} g`, T.weight_ms, "ok"],
+    validate: [`${checksOk}/${(data.checks || []).length} بررسی موفق · ${data.warnings.length} هشدار`, T.validation_ms, data.warnings.length || failedChecks.length ? "warn" : "ok"],
   };
   const geoEffect = {
     entities: () => revealPaths(slot),
@@ -602,11 +538,7 @@ async function runAnalysis(event) {
     setStage(s.id, "active");
     if (s.id === "result") {
       fillResult(data);
-      await Promise.all([
-        countUp($("weight-value"), data.weight_g, 4),
-        countUp($("area-value"), data.area_mm2, 4),
-        countUp($("volume-value"), data.volume_cm3, 6)
-      ]);
+      await Promise.all([countUp($("weight-value"), data.weight_g, 4), countUp($("area-value"), data.area_mm2, 4), countUp($("volume-value"), data.volume_cm3, 6)]);
       $("weight-value").textContent = nf(data.weight_g, 4);
       if (state.geometry && !REDUCED) { gGeo.classList.add("pulse"); setTimeout(() => gGeo.classList.remove("pulse"), 1100); }
       setStage("result", "done", `زمان پردازش سرور ${msText(T.pipeline_ms)} (زمان نمایش مراحل جدا از محاسبه است)`, performance.now() - t0);
@@ -617,50 +549,12 @@ async function runAnalysis(event) {
     setStage(s.id, st, text, dur);
     log(`${s.title}: ${text}${msText(dur) ? ` — ${msText(dur)}` : ""}`, st === "warn" ? "warn" : "info");
     if (s.id === "entities") (data.notes || []).forEach((n) => log(n));
-    if (s.id === "validate") {
-      (data.warnings || []).forEach((w) => log(w, "warn"));
-      failedChecks.forEach((c) => log(`بررسی ناموفق: ${c.label}`, "error"));
-    }
+    if (s.id === "validate") { data.warnings.forEach((w) => log(w, "warn")); failedChecks.forEach((c) => log(`بررسی ناموفق: ${c.label}`, "error")); }
   }
-  setOps("done", (data.warnings || []).length ? `تحلیل کامل شد · ${data.warnings.length} هشدار` : "تحلیل با موفقیت کامل شد", msText(performance.now() - t0));
-  log(
-    mode === "target"
-      ? `نتیجه: ضخامت موردنیاز ${nf(data.thickness_mm, 6)} mm · وزن هدف ${nf(data.target_weight_g, 4)} g · مساحت خالص ${nf(data.area_mm2, 4)} mm².`
-      : `نتیجه: وزن نظری ${nf(data.weight_g, 4)} g · مساحت خالص ${nf(data.area_mm2, 4)} mm² · ${total} کانتور · چگالی ${nf(data.density_g_cm3, 4)} g/cm³.`,
-    "ok"
-  );
+  setOps("done", data.warnings.length ? `تحلیل کامل شد · ${data.warnings.length} هشدار` : "تحلیل با موفقیت کامل شد", msText(performance.now() - t0));
+  log(`نتیجه: وزن ${nf(data.weight_g, 4)} g · مساحت خالص ${nf(data.area_mm2, 4)} mm² · ${total} کانتور · چگالی ${nf(data.density_g_cm3, 4)} g/cm³.`, "ok");
   setBusy(false);
 }
-function updateCalculationMode() {
-  const targetMode = $("calculation-mode").value === "target";
-  $("thickness-field").hidden = targetMode;
-  $("target-weight-field").hidden = !targetMode;
-  $("thickness").disabled = state.busy || targetMode;
-  $("target-weight").disabled = state.busy || !targetMode;
-
-  document.querySelectorAll("[data-calculation-mode]").forEach((button) => {
-    const active = button.dataset.calculationMode === (targetMode ? "target" : "thickness");
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-pressed", String(active));
-    button.disabled = state.busy;
-  });
-
-  $("calculate-btn-label").textContent = targetMode ? "محاسبه ضخامت موردنیاز" : "محاسبه وزن";
-  const subtitle = $("calculator-form").querySelector(".panel-head p");
-  if (subtitle) subtitle.textContent = targetMode ? "فایل DXF، وزن هدف و جنس" : "فایل DXF، ضخامت و جنس";
-}
-document.querySelectorAll("[data-calculation-mode]").forEach((button) => {
-  button.addEventListener("click", () => {
-    if (state.busy) return;
-    $("calculation-mode").value = button.dataset.calculationMode;
-    $("calculation-mode").dispatchEvent(new Event("change", { bubbles: true }));
-    hideResult();
-    resetStages();
-    $("form-error").textContent = "";
-  });
-});
-$("calculation-mode").addEventListener("change", updateCalculationMode);
-updateCalculationMode();
 $("calculator-form").addEventListener("submit", runAnalysis);
 $("new-analysis-btn").addEventListener("click", () => {
   if (state.busy) return;
