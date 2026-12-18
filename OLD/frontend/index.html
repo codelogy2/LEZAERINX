@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0b0c">
+  <title>GoldDesign | تحلیل هندسه و برآورد وزن</title>
+  <link rel="stylesheet" href="/assets/css/main.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">GD</div>
+      <div class="brand-copy">
+        <h1>GoldDesign</h1>
+        <p>تحلیل هندسه DXF و برآورد وزن قطعات فلزی</p>
+      </div>
+      <div class="topbar-actions"><span class="local-tag" title="فایل‌ها فقط روی همین کامپیوتر پردازش می‌شوند">پردازش محلی · v2.3</span></div>
+    </header>
+
+    <div class="layout">
+      <!-- ستون ورودی و نتیجه -->
+      <aside class="side">
+        <form id="calculator-form" class="panel" novalidate>
+          <div class="panel-head"><span class="num">01</span><div><h2>مشخصات قطعه</h2><p>فایل DXF، ضخامت و جنس</p></div></div>
+
+          <label class="file-drop" for="dxf-file" id="file-drop">
+            <strong id="file-name">فایل DXF را انتخاب کنید یا اینجا رها کنید</strong>
+            <small id="file-meta">DXF · حداکثر ۲۰ مگابایت · پیش‌نمایش بلافاصله ساخته می‌شود</small>
+            <input id="dxf-file" name="file" type="file" accept=".dxf,application/dxf">
+          </label>
+
+          <div class="field-grid">
+            <div>
+              <label class="field-label" for="thickness">ضخامت ورق</label>
+              <div class="input-unit"><input id="thickness" name="thickness_mm" type="number" min="0.001" step="0.001" value="1" inputmode="decimal"><span>mm</span></div>
+            </div>
+            <div>
+              <label class="field-label" for="unit">واحد فایل DXF</label>
+              <select id="unit" name="unit_override">
+                <option value="">تشخیص خودکار</option><option value="mm">میلی‌متر</option><option value="cm">سانتی‌متر</option><option value="m">متر</option><option value="inch">اینچ</option><option value="ft">فوت</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="field-label" for="material">جنس و آلیاژ</label>
+          <select id="material" name="material_id"><option value="">در حال دریافت فهرست مواد…</option></select>
+          <p class="hint" id="density-note">چگالی پس از انتخاب ماده نمایش داده می‌شود.</p>
+          <p class="hint" id="material-note" hidden></p>
+
+          <button class="primary-btn" id="calculate-btn" type="submit"><span>محاسبه وزن</span></button>
+          <p class="form-error" id="form-error" role="alert"></p>
+        </form>
+
+        <section class="panel" aria-live="polite">
+          <div class="panel-head"><span class="num">02</span><div><h2>نتیجه محاسبه</h2><p>مساحت خالص، حجم و وزن تخمینی</p></div></div>
+          <div class="empty-state" id="empty-state"><strong>هنوز محاسبه‌ای انجام نشده</strong><p>پس از انتخاب فایل و ماده، روی «محاسبه وزن» بزنید.</p></div>
+          <div id="result" hidden>
+              <div class="weight-box"><span>وزن تخمینی</span><strong class="num-latin"><bdi id="weight-value">—</bdi> <i>g</i></strong><small id="weight-material">—</small></div>
+            <dl class="metrics">
+              <div><dt>مساحت خالص</dt><dd><b id="area-value" class="num-latin">—</b><i>mm²</i></dd></div>
+              <div><dt>حجم</dt><dd><b id="volume-value" class="num-latin">—</b><i>cm³</i></dd></div>
+              <div><dt>ضخامت</dt><dd><b id="thickness-value" class="num-latin">—</b><i>mm</i></dd></div>
+              <div><dt>چگالی</dt><dd><b id="density-value" class="num-latin">—</b><i>g/cm³</i></dd></div>
+              <div><dt>مساحت ناخالص</dt><dd><b id="gross-value" class="num-latin">—</b><i>mm²</i></dd></div>
+              <div><dt>مساحت حفره‌ها</dt><dd><b id="void-value" class="num-latin">—</b><i>mm²</i></dd></div>
+            </dl>
+            <dl class="kv">
+              <div><dt>فایل</dt><dd id="result-file" class="num-latin">—</dd></div>
+              <div><dt>واحد نقشه</dt><dd id="result-unit">—</dd></div>
+              <div><dt>کانتورها</dt><dd id="contour-summary">—</dd></div>
+              <div><dt>پهنهٔ نقشه</dt><dd id="result-bounds" class="num-latin">—</dd></div>
+              <div><dt>موجودیت‌های نامعتبر</dt><dd id="result-invalid" class="num-latin">—</dd></div>
+            </dl>
+            <div class="warn-box" id="warnings" hidden><strong>هشدارهای تحلیل</strong><ul id="warning-list"></ul></div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- ستون پیش‌نمایش -->
+      <div class="main">
+        <section class="panel viewer-panel">
+          <div class="panel-head">
+            <span class="num">03</span><div><h2>پیش‌نمایش هندسی</h2><p>هندسه واقعی DXF؛ چرخ ماوس: بزرگ‌نمایی · کشیدن: جابه‌جایی · دابل‌کلیک: Fit</p></div>
+            <span class="status-chip" id="viewer-status" data-state="idle">منتظر فایل</span>
+          </div>
+          <div class="viewer" id="viewer" tabindex="0" aria-label="نمایشگر هندسه DXF">
+            <svg id="viewer-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" hidden>
+              <g id="grid-layer"></g>
+              <g id="geo-layer" data-phase="fill"></g>
+            </svg>
+            <div class="viewer-msg" id="viewer-placeholder"><strong>نقشه‌ای بارگذاری نشده</strong><span>با انتخاب فایل DXF، هندسه همین‌جا رسم می‌شود.</span></div>
+            <div class="viewer-msg" id="viewer-loader" hidden><span class="spinner" aria-hidden="true"></span><strong>در حال خواندن هندسه…</strong></div>
+            <div class="viewer-msg is-error" id="viewer-error" hidden></div>
+            <div class="toolbar" id="viewer-toolbar" hidden>
+              <button type="button" id="zoom-in" title="بزرگ‌نمایی (+)" aria-label="بزرگ‌نمایی">＋</button>
+              <button type="button" id="zoom-out" title="کوچک‌نمایی (−)" aria-label="کوچک‌نمایی">−</button>
+              <button type="button" id="zoom-fit" title="قرار دادن کل قطعه در کادر (0)" aria-label="Fit to view">Fit</button>
+            </div>
+            <div class="readout" id="viewer-readout" hidden><span id="cursor-readout">—</span><span id="scale-bar"></span></div>
+            <ul class="legend" id="legend" hidden></ul>
+          </div>
+          <dl class="geo-strip" id="geo-strip">
+            <div><dt>ابعاد کلی</dt><dd id="geo-dims" class="num-latin">—</dd></div>
+            <div><dt>کانتورها</dt><dd id="geo-contours">—</dd></div>
+            <div><dt>موجودیت‌ها</dt><dd id="geo-entities">—</dd></div>
+            <div><dt>واحد</dt><dd id="geo-unit">—</dd></div>
+            <div><dt>وضعیت هندسه</dt><dd id="geo-status">—</dd></div>
+            <div><dt>موجودیت‌های ردشده</dt><dd id="geo-rejected">—</dd></div>
+          </dl>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- گزارش در ردیف مستقل زیر چیدمان اصلی قرار می‌گیرد تا به ستون پیش‌نمایش محدود نشود. -->
+    <section class="panel ops-panel">
+          <div class="panel-head">
+            <span class="num">04</span><div><h2>گزارش عملیات</h2><p>مراحل واقعی پردازش و پیام‌های برنامه</p></div>
+            <div class="head-actions"><button type="button" class="ghost-btn" id="new-analysis-btn">تحلیل جدید</button><button type="button" class="ghost-btn" id="clear-log-btn">پاک‌کردن گزارش</button></div>
+          </div>
+          <section class="core-monitor" aria-label="پایش زنده هسته و سخت‌افزار">
+            <div class="core-visual">
+              <div class="core-visual-head"><span>نمای گرافیکی هسته</span><span class="core-note">نمایش شماتیک مسیرها</span></div>
+              <div class="core-ring-wrap"><canvas id="gd-core-ring" aria-label="انیمیشن شماتیک مسیرهای هسته"></canvas></div>
+            </div>
+            <div class="core-telemetry">
+              <div class="telemetry-head"><strong>وضعیت سخت‌افزار</strong><span id="gd-monitor-status" data-state="wait">در حال اتصال</span></div>
+              <div class="telemetry-cards">
+                <article class="telemetry-card" id="gd-cpu"><div class="telemetry-label">CPU</div><strong>—</strong><small>در انتظار داده</small><canvas aria-label="نمودار مصرف پردازنده"></canvas></article>
+                <article class="telemetry-card" id="gd-gpu"><div class="telemetry-label">GPU</div><strong>—</strong><small>در انتظار داده</small><canvas aria-label="نمودار مصرف گرافیک"></canvas></article>
+                <article class="telemetry-card" id="gd-ram"><div class="telemetry-label">RAM</div><strong>—</strong><small>در انتظار داده</small><canvas aria-label="نمودار مصرف حافظه"></canvas></article>
+              </div>
+              <div class="telemetry-meta"><span>دمای GPU: <b id="gd-gpu-temp">—</b></span><span>مدت روشن بودن: <b id="gd-uptime">—</b></span></div>
+              <dl class="system-specs" id="gd-system-info"><div><dt>سیستم‌عامل</dt><dd>در حال دریافت…</dd></div></dl>
+            </div>
+          </section>
+          <div class="ops-grid">
+            <div>
+              <div class="ops-state"><span id="ops-label">در انتظار شروع</span><span id="ops-time" class="num-latin"></span></div>
+              <div class="bar" id="ops-bar" data-mode="idle"><span></span></div>
+              <ol class="stages" id="stage-list"></ol>
+            </div>
+            <div class="log-wrap">
+              <div class="log-tools" role="tablist" aria-label="فیلتر گزارش">
+                <button type="button" data-filter="all" class="is-on">همه <b id="cnt-all">0</b></button>
+                <button type="button" data-filter="warn">هشدار <b id="cnt-warn">0</b></button>
+                <button type="button" data-filter="error">خطا <b id="cnt-error">0</b></button>
+              </div>
+              <div class="log" id="log" role="log" aria-live="polite"></div>
+            </div>
+          </div>
+    </section>
+
+    <!-- مواد و آلیاژها -->
+    <section class="panel mat-panel" id="materials-panel">
+      <div class="panel-head">
+        <span class="num">05</span><div><h2>مواد و آلیاژها</h2><p>بانک مواد، تحلیل ترکیب عناصر، تاریخچه و مواد سفارشی</p></div>
+      </div>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="catalog" class="is-on">بانک مواد</button>
+        <button type="button" role="tab" data-tab="composer">تحلیل ترکیب</button>
+        <button type="button" role="tab" data-tab="history">تاریخچه تحلیل‌ها</button>
+        <button type="button" role="tab" data-tab="custom">ماده سفارشی</button>
+      </div>
+
+      <div class="tab-pane" id="tab-catalog">
+        <div class="catalog-tools">
+          <input id="catalog-search" type="search" placeholder="جست‌وجوی ماده (نام فارسی، انگلیسی یا شناسه)" aria-label="جست‌وجوی ماده">
+          <div class="chips" id="catalog-kinds">
+            <button type="button" data-kind="all" class="is-on">همه</button><button type="button" data-kind="standard">استاندارد</button><button type="button" data-kind="custom">سفارشی</button><button type="button" data-kind="calculated">محاسبه‌شده</button>
+          </div>
+        </div>
+        <div class="split">
+          <div class="list" id="catalog-list"></div>
+          <div class="detail" id="material-detail"><p class="muted">برای دیدن اطلاعات، یک ماده را از فهرست انتخاب کنید.</p></div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="tab-composer" hidden>
+        <div class="split">
+          <div>
+            <label class="field-label" for="element-search">افزودن عنصر</label>
+            <input id="element-search" type="search" placeholder="جست‌وجو با نام فارسی، انگلیسی یا نماد (مثلاً مس، copper، Cu)" autocomplete="off">
+            <div class="list element-list" id="element-results" role="listbox" aria-label="فهرست عناصر"></div>
+          </div>
+          <div>
+            <label class="field-label" for="alloy-name">نام آلیاژ (اختیاری)</label>
+            <input id="alloy-name" type="text" maxlength="100" placeholder="مثلاً نمونه آزمایشی ۱">
+            <div class="comp-head"><span>ترکیب وزنی</span><span id="composition-total" class="num-latin">0 / 100 %</span></div>
+            <div class="comp-rows" id="composition-rows"></div>
+            <p class="hint" id="composition-hint">از فهرست سمت راست عنصر اضافه کنید و درصد وزنی را وارد کنید. مجموع باید ۱۰۰ باشد.</p>
+            <div class="row-actions"><button type="button" class="primary-btn small" id="analyze-alloy-btn">تحلیل و ذخیره در تاریخچه</button><button type="button" class="ghost-btn" id="reset-composition-btn">پاک‌کردن ترکیب</button></div>
+            <div class="alloy-result" id="alloy-result" hidden></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="tab-history" hidden>
+        <div class="row-actions"><button type="button" class="ghost-btn" id="refresh-history-btn">به‌روزرسانی</button></div>
+        <div class="list" id="history-list"></div>
+      </div>
+
+      <div class="tab-pane" id="tab-custom" hidden>
+        <form id="custom-form" class="custom-form" novalidate>
+          <p class="hint">ماده سفارشی فقط نام و چگالی دارد؛ ترکیب شیمیایی برای آن ثبت یا فرض نمی‌شود. برای ماده با ترکیب واقعی از «تحلیل ترکیب» استفاده کنید.</p>
+          <div class="field-grid">
+            <div><label class="field-label" for="cm-fa">نام فارسی</label><input id="cm-fa" maxlength="100"></div>
+            <div><label class="field-label" for="cm-en">نام انگلیسی</label><input id="cm-en" maxlength="100" dir="ltr"></div>
+            <div><label class="field-label" for="cm-id">شناسه (حروف کوچک انگلیسی، عدد، _)</label><input id="cm-id" maxlength="60" dir="ltr" placeholder="my_alloy_1"></div>
+            <div><label class="field-label" for="cm-density">چگالی (g/cm³)</label><input id="cm-density" type="number" min="0.001" step="0.001" dir="ltr"></div>
+          </div>
+          <div class="row-actions"><button type="submit" class="primary-btn small">ذخیره ماده سفارشی</button></div>
+          <p class="form-error" id="cm-error" role="alert"></p>
+        </form>
+      </div>
+    </section>
+
+    <footer><span>GoldDesign 2.3</span><span>پردازش فایل‌ها به‌صورت محلی روی همین کامپیوتر انجام می‌شود. وزن، تخمینی است و جایگزین وزن‌کشی واقعی نیست.</span></footer>
+  </div>
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/core-monitor.js" defer></script>
+</body>
+</html>
