@@ -170,3 +170,42 @@ def test_sample_file_area_unchanged_from_previous_version(client):
 def test_legacy_svg_preview_endpoint_still_works(client, tmp_path):
     r = _post(client, "/api/preview", make_dxf(tmp_path / "plate.dxf", plate_with_hole))
     assert r.status_code == 200 and "<svg" in r.text
+
+
+def test_calculate_target_weight_returns_required_thickness_and_single_weight_value(client, tmp_path):
+    """مسیر وزن هدف باید ضخامت را بر اساس مساحت خالص و چگالی برگرداند."""
+    path = make_dxf(tmp_path / "target-plate.dxf", plate_with_hole)
+    target = 2.5
+    response = _post(
+        client,
+        "/api/calculate-target",
+        path,
+        target_weight_g=str(target),
+        material_id="gold_24k",
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    expected_area = 400 - math.pi * 4
+    expected_thickness = (target * 1000) / (expected_area * 19.32)
+
+    assert data["success"] is True
+    assert data["mode"] == "target_weight"
+    assert data["area_mm2"] == pytest.approx(expected_area, abs=0.01)
+    assert data["target_weight_g"] == pytest.approx(target)
+    assert data["required_thickness_mm"] == pytest.approx(expected_thickness, rel=1e-9)
+    assert data["calculated_weight_g"] == pytest.approx(target, rel=1e-9)
+    assert all(check["ok"] for check in data["checks"])
+
+
+def test_calculate_target_weight_rejects_non_positive_target(client, tmp_path):
+    path = make_dxf(tmp_path / "target-invalid.dxf", plate_with_hole)
+    response = _post(
+        client,
+        "/api/calculate-target",
+        path,
+        target_weight_g="0",
+        material_id="gold_24k",
+    )
+    assert response.status_code == 400
+    assert "وزن هدف" in response.json()["detail"]
