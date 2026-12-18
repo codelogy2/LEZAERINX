@@ -132,7 +132,7 @@ const STAGES = [
   { id: "contours", title: "بررسی کانتورها و مرزهای بسته" },
   { id: "area", title: "محاسبه مساحت خالص (با کسر نواحی داخلی)" },
   { id: "density", title: "دریافت چگالی ماده انتخاب‌شده" },
-  { id: "weight", title: "محاسبه حجم و وزن" },
+  { id: "weight", title: "محاسبه حجم، ضخامت و وزن" },
   { id: "validate", title: "بررسی هشدارها و اعتبار نتایج" },
   { id: "result", title: "نمایش نتیجه نهایی" },
 ];
@@ -424,12 +424,21 @@ function updateDensity() {
 }
 $("material").addEventListener("change", updateDensity);
 
+function updateCalculationMode() {
+  const targetMode = $("calculation-mode").value === "target_weight";
+  $("thickness-field").hidden = targetMode;
+  $("target-weight-field").hidden = !targetMode;
+  $("calculate-btn").querySelector("span").textContent = targetMode ? "محاسبه ضخامت از وزن هدف" : "محاسبه وزن";
+}
+$("calculation-mode").addEventListener("change", updateCalculationMode);
+updateCalculationMode();
+
 /* ---------------- اجرای تحلیل و انیمیشن مراحل ---------------- */
 function setBusy(on) {
   state.busy = on;
   $("calculate-btn").disabled = on;
-  $("calculate-btn").querySelector("span").textContent = on ? "در حال تحلیل…" : "محاسبه وزن";
-  ["dxf-file", "unit", "material", "thickness"].forEach((id) => { $(id).disabled = on; });
+  $("calculate-btn").querySelector("span").textContent = on ? "در حال تحلیل…" : ($("calculation-mode").value === "target_weight" ? "محاسبه ضخامت از وزن هدف" : "محاسبه وزن");
+  ["dxf-file", "unit", "material", "thickness", "target-weight", "calculation-mode"].forEach((id) => { $(id).disabled = on; });
 }
 function geoPhase(phase) { gGeo.dataset.phase = phase; }
 async function revealPaths(totalMs) {
@@ -456,103 +465,87 @@ function countUp(el, value, digits, ms = 650) {
 }
 function fillResult(d) {
   $("empty-state").hidden = true; $("result").hidden = false;
+  const targetMode = d.mode === "target_weight";
   const m = state.materials[d.material_id];
-  $("weight-material").textContent = bidi(m ? `${m.label} · ${m.kind_label || ""}` : d.material_id);
+  $("weight-material").textContent = bidi(m ? m.label + " · " + (m.kind_label || "") : d.material_id);
   $("thickness-value").textContent = nf(d.thickness_mm, 3);
   $("density-value").textContent = nf(d.density_g_cm3, 4);
   $("gross-value").textContent = nf(d.gross_area_mm2, 4);
   $("void-value").textContent = nf(d.void_area_mm2, 4);
+  $("target-weight-result-row").hidden = !targetMode;
+  $("target-weight-result").textContent = targetMode ? nf(d.target_weight_g, 4) : "—";
   $("result-file").textContent = d.file_name;
-  $("result-unit").textContent = bidi(`${d.drawing_unit} (${d.unit_source === "manual" ? "انتخاب دستی" : "از هدر فایل"}) · ×${nf(d.unit_to_mm, 6)} → mm`);
-  $("contour-summary").textContent = `خارجی ${d.outer_count} · حفره ${d.hole_count}${d.island_count ? ` · جزیره ${d.island_count}` : ""}`;
-  $("result-bounds").textContent = Array.isArray(d.bbox_mm) ? `${nf(d.bbox_mm[2] - d.bbox_mm[0], 4)} × ${nf(d.bbox_mm[3] - d.bbox_mm[1], 4)} mm` : "—";
+  $("result-unit").textContent = bidi(d.drawing_unit + " (" + (d.unit_source === "manual" ? "انتخاب دستی" : "از هدر فایل") + ") · ×" + nf(d.unit_to_mm, 6) + " → mm");
+  $("contour-summary").textContent = "خارجی " + d.outer_count + " · حفره " + d.hole_count + (d.island_count ? " · جزیره " + d.island_count : "");
+  $("result-bounds").textContent = Array.isArray(d.bbox_mm) ? nf(d.bbox_mm[2] - d.bbox_mm[0], 4) + " × " + nf(d.bbox_mm[3] - d.bbox_mm[1], 4) + " mm" : "—";
   $("result-invalid").textContent = String(d.invalid_entities ?? 0);
   const list = $("warning-list"); list.replaceChildren();
   d.warnings.forEach((w) => list.append(h("li", { text: w })));
   $("warnings").hidden = !d.warnings.length;
 }
-
 function stageFailed(stageId, message) {
-  const idx = Math.max(0, STAGES.findIndex((s) => s.id === stageId));
+  const normalizedStage = stageId === "target_weight" ? "weight" : stageId;
+  const idx = Math.max(0, STAGES.findIndex((s) => s.id === normalizedStage));
   STAGES.forEach((s, i) => { if (i < idx) setStage(s.id, "done"); });
   setStage(STAGES[idx].id, "error", message);
   setOps("error", "تحلیل ناموفق بود");
 }
 
 async function runAnalysis(event) {
-  event.preventDefault();
-  if (state.busy) return;
+  event.preventDefault(); if (state.busy) return;
   const err = $("form-error"); err.textContent = "";
-  const file = state.file, thickness = Number($("thickness").value), material = $("material").value;
+  const file = state.file, material = $("material").value;
+  const targetMode = $("calculation-mode").value === "target_weight";
+  const thickness = Number($("thickness").value), targetWeight = Number($("target-weight").value);
   const fail = (m) => { err.textContent = m; log(m, "error"); };
   if (!file) return fail("ابتدا فایل DXF را انتخاب کنید.");
   if (!Number.isFinite(file.size) || file.size > MAX_FILE_BYTES) return fail("حجم فایل از سقف ۲۰ مگابایت بیشتر است.");
   if (!file.name.toLowerCase().endsWith(".dxf")) return fail("فقط فایل با پسوند DXF پذیرفته می‌شود.");
-  if (!Number.isFinite(thickness) || thickness <= 0) return fail("ضخامت باید عددی بزرگ‌تر از صفر باشد.");
+  if (targetMode && (!Number.isFinite(targetWeight) || targetWeight <= 0)) return fail("وزن هدف باید عددی بزرگ‌تر از صفر باشد.");
+  if (!targetMode && (!Number.isFinite(thickness) || thickness <= 0)) return fail("ضخامت باید عددی بزرگ‌تر از صفر باشد.");
   if (!material) return fail("جنس قطعه را انتخاب کنید.");
   if (state.geometry?.geometry_status === "empty") return fail("هندسهٔ قابل‌محاسبه‌ای در فایل نیست.");
-
   setBusy(true); hideResult(); resetStages();
-  const t0 = performance.now();
-  setStage("read", "active"); setOps("busy", "در حال تحلیل…");
+  const t0 = performance.now(); setStage("read", "active"); setOps("busy", "در حال تحلیل…");
   const mat = state.materials[material];
-  log(`شروع تحلیل: ${file.name} · ضخامت ${nf(thickness, 3)} mm · ماده «${mat?.label || material}».`);
+  const inputSummary = targetMode ? "وزن هدف " + nf(targetWeight, 4) + " g" : "ضخامت " + nf(thickness, 3) + " mm";
+  log("شروع تحلیل: " + file.name + " · " + inputSummary + " · ماده «" + (mat?.label || material) + "».");
   if (state.geometry) { geoPhase("draw"); gGeo.querySelectorAll(".c").forEach((p) => p.classList.add("pending")); }
-
-  const body = new FormData();
-  body.append("file", file); body.append("thickness_mm", String(thickness)); body.append("material_id", material); body.append("unit_override", $("unit").value);
+  const body = new FormData(); body.append("file", file); body.append("material_id", material); body.append("unit_override", $("unit").value);
+  const endpoint = targetMode ? "/api/calculate-target" : "/api/calculate";
+  if (targetMode) body.append("target_weight_g", String(targetWeight)); else body.append("thickness_mm", String(thickness));
   let data;
-  try { data = await api("/api/calculate", { method: "POST", body }); }
-  catch (error) {
-    stageFailed(error.stage || "read", error.message);
-    if (state.geometry) { geoPhase("fill"); gGeo.querySelectorAll(".c").forEach((p) => p.classList.remove("pending")); }
-    err.textContent = error.message; log(`تحلیل ناموفق بود: ${error.message}`, "error");
-    setBusy(false); return;
-  }
-
-  // حداقل زمان نمایش: فقط پس از رسیدن پاسخ واقعی و فقط به اندازهٔ لازم برای خوانایی مراحل.
+  try { data = await api(endpoint, { method: "POST", body }); if (targetMode) { data.thickness_mm = data.required_thickness_mm; data.weight_g = data.calculated_weight_g; } }
+  catch (error) { stageFailed(error.stage || "read", error.message); if (state.geometry) { geoPhase("fill"); gGeo.querySelectorAll(".c").forEach((p) => p.classList.remove("pending")); } err.textContent = error.message; log("تحلیل ناموفق بود: " + error.message, "error"); setBusy(false); return; }
   const remaining = Math.max(0, MIN_TOTAL_MS - (performance.now() - t0));
   const slot = REDUCED ? 0 : Math.max(70, remaining / STAGES.length);
   const T = data.timings_ms || {};
   const entityTotal = Object.values(data.entity_counts || {}).reduce((a, b) => a + b, 0);
-  const typeList = Object.entries(data.entity_counts || {}).map(([k, v]) => `${k} ${v}`).join("، ");
-  const checksOk = (data.checks || []).filter((c) => c.ok).length;
-  const failedChecks = (data.checks || []).filter((c) => !c.ok);
+  const typeList = Object.entries(data.entity_counts || {}).map(([k, v]) => k + " " + v).join("، ");
+  const checksOk = (data.checks || []).filter((c) => c.ok).length, failedChecks = (data.checks || []).filter((c) => !c.ok);
   const total = data.outer_count + data.hole_count + data.island_count;
   const details = {
-    read: [`${file.name} · ${nf(file.size / 1024, 1)} KB · واحد ${data.drawing_unit} (${data.unit_source === "manual" ? "دستی" : "هدر فایل"}) × ${nf(data.unit_to_mm, 6)}`, T.read_ms, "ok"],
-    entities: [`${entityTotal} موجودیت پردازش شد${typeList ? ` (${typeList})` : ""} · نادیده‌گرفته‌شده ${data.ignored_entities}${data.unsupported_ignored ? ` (${data.unsupported_ignored} پشتیبانی‌نشده)` : ""}`, T.entities_ms, data.unsupported_ignored ? "warn" : "ok"],
-    contours: [`بسته ${data.closed_entities} · مونتاژشده از قطعات باز ${data.assembled_contours} · خارجی ${data.outer_count} · حفره ${data.hole_count} · جزیره ${data.island_count}${data.invalid_entities ? ` · نامعتبر/ردشده ${data.invalid_entities}` : ""}`, T.assemble_ms, data.invalid_entities ? "warn" : "ok"],
-    area: [`ناخالص ${nf(data.gross_area_mm2, 4)} − حفره‌ها ${nf(data.void_area_mm2, 4)} = خالص ${nf(data.area_mm2, 4)} mm²`, T.nesting_ms, "ok"],
-    density: [`${mat?.label || data.material_id} · ${nf(data.density_g_cm3, 4)} g/cm³`, T.density_ms, "ok"],
-    weight: [`حجم ${nf(data.volume_cm3, 6)} cm³ · وزن ${nf(data.weight_g, 4)} g`, T.weight_ms, "ok"],
-    validate: [`${checksOk}/${(data.checks || []).length} بررسی موفق · ${data.warnings.length} هشدار`, T.validation_ms, data.warnings.length || failedChecks.length ? "warn" : "ok"],
+    read: [file.name + " · " + nf(file.size / 1024, 1) + " KB · واحد " + data.drawing_unit + " (" + (data.unit_source === "manual" ? "دستی" : "هدر فایل") + ") × " + nf(data.unit_to_mm, 6), T.read_ms, "ok"],
+    entities: [entityTotal + " موجودیت پردازش شد" + (typeList ? " (" + typeList + ")" : "") + " · نادیده‌گرفته‌شده " + data.ignored_entities + (data.unsupported_ignored ? " (" + data.unsupported_ignored + " پشتیبانی‌نشده)" : ""), T.entities_ms, data.unsupported_ignored ? "warn" : "ok"],
+    contours: ["بسته " + data.closed_entities + " · مونتاژشده از قطعات باز " + data.assembled_contours + " · خارجی " + data.outer_count + " · حفره " + data.hole_count + " · جزیره " + data.island_count + (data.invalid_entities ? " · نامعتبر/ردشده " + data.invalid_entities : ""), T.assemble_ms, data.invalid_entities ? "warn" : "ok"],
+    area: ["ناخالص " + nf(data.gross_area_mm2, 4) + " − حفره‌ها " + nf(data.void_area_mm2, 4) + " = خالص " + nf(data.area_mm2, 4) + " mm²", T.nesting_ms, "ok"],
+    density: [(mat?.label || data.material_id) + " · " + nf(data.density_g_cm3, 4) + " g/cm³", T.density_ms, "ok"],
+    weight: targetMode ? ["وزن هدف " + nf(data.target_weight_g, 4) + " g · ضخامت لازم " + nf(data.required_thickness_mm, 4) + " mm · وزن محاسبه‌شده " + nf(data.calculated_weight_g, 4) + " g", T.target_weight_ms, "ok"] : ["حجم " + nf(data.volume_cm3, 6) + " cm³ · وزن " + nf(data.weight_g, 4) + " g", T.weight_ms, "ok"],
+    validate: [checksOk + "/" + (data.checks || []).length + " بررسی موفق · " + data.warnings.length + " هشدار", T.validation_ms, data.warnings.length || failedChecks.length ? "warn" : "ok"],
   };
-  const geoEffect = {
-    entities: () => revealPaths(slot),
-    contours: async () => { if (state.geometry) geoPhase("roles"); await sleep(slot); },
-    area: async () => { if (state.geometry) geoPhase("fill"); await sleep(slot); },
-  };
-
+  const geoEffect = { entities: () => revealPaths(slot), contours: async () => { if (state.geometry) geoPhase("roles"); await sleep(slot); }, area: async () => { if (state.geometry) geoPhase("fill"); await sleep(slot); } };
   for (const s of STAGES) {
     setStage(s.id, "active");
-    if (s.id === "result") {
-      fillResult(data);
-      await Promise.all([countUp($("weight-value"), data.weight_g, 4), countUp($("area-value"), data.area_mm2, 4), countUp($("volume-value"), data.volume_cm3, 6)]);
-      $("weight-value").textContent = nf(data.weight_g, 4);
-      if (state.geometry && !REDUCED) { gGeo.classList.add("pulse"); setTimeout(() => gGeo.classList.remove("pulse"), 1100); }
-      setStage("result", "done", `زمان پردازش سرور ${msText(T.pipeline_ms)} (زمان نمایش مراحل جدا از محاسبه است)`, performance.now() - t0);
-      break;
-    }
+    if (s.id === "result") { fillResult(data); await Promise.all([countUp($("weight-value"), data.weight_g, 4), countUp($("area-value"), data.area_mm2, 4), countUp($("volume-value"), data.volume_cm3, 6)]); $("weight-value").textContent = nf(data.weight_g, 4); if (state.geometry && !REDUCED) { gGeo.classList.add("pulse"); setTimeout(() => gGeo.classList.remove("pulse"), 1100); } setStage("result", "done", "زمان پردازش سرور " + msText(T.pipeline_ms) + " (زمان نمایش مراحل جدا از محاسبه است)", performance.now() - t0); break; }
     await (geoEffect[s.id] ? geoEffect[s.id]() : sleep(slot));
-    const [text, dur, st] = details[s.id];
-    setStage(s.id, st, text, dur);
-    log(`${s.title}: ${text}${msText(dur) ? ` — ${msText(dur)}` : ""}`, st === "warn" ? "warn" : "info");
+    const [detail, dur, status] = details[s.id]; setStage(s.id, status, detail, dur);
+    log(s.title + ": " + detail + (msText(dur) ? " — " + msText(dur) : ""), status === "warn" ? "warn" : "info");
     if (s.id === "entities") (data.notes || []).forEach((n) => log(n));
-    if (s.id === "validate") { data.warnings.forEach((w) => log(w, "warn")); failedChecks.forEach((c) => log(`بررسی ناموفق: ${c.label}`, "error")); }
+    if (s.id === "validate") { data.warnings.forEach((w) => log(w, "warn")); failedChecks.forEach((c) => log("بررسی ناموفق: " + c.label, "error")); }
   }
-  setOps("done", data.warnings.length ? `تحلیل کامل شد · ${data.warnings.length} هشدار` : "تحلیل با موفقیت کامل شد", msText(performance.now() - t0));
-  log(`نتیجه: وزن ${nf(data.weight_g, 4)} g · مساحت خالص ${nf(data.area_mm2, 4)} mm² · ${total} کانتور · چگالی ${nf(data.density_g_cm3, 4)} g/cm³.`, "ok");
+  setOps("done", data.warnings.length ? "تحلیل کامل شد · " + data.warnings.length + " هشدار" : "تحلیل با موفقیت کامل شد", msText(performance.now() - t0));
+  const summary = targetMode ? "وزن هدف " + nf(data.target_weight_g, 4) + " g · ضخامت لازم " + nf(data.required_thickness_mm, 4) + " mm" : "وزن " + nf(data.weight_g, 4) + " g";
+  log("نتیجه: " + summary + " · مساحت خالص " + nf(data.area_mm2, 4) + " mm² · " + total + " کانتور · چگالی " + nf(data.density_g_cm3, 4) + " g/cm³.", "ok");
   setBusy(false);
 }
 $("calculator-form").addEventListener("submit", runAnalysis);
