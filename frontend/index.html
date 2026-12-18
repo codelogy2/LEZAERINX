@@ -30,8 +30,12 @@
             <input id="dxf-file" name="file" type="file" accept=".dxf,application/dxf">
           </label>
 
-          <label class="field-label" for="calculation-mode">روش محاسبه</label>
-          <select id="calculation-mode" name="calculation_mode">
+          <span class="field-label">روش محاسبه</span>
+          <div class="mode-switch" role="group" aria-label="روش محاسبه">
+            <button type="button" class="mode-option is-active" data-calculation-mode="thickness" aria-pressed="true">وزن از روی ضخامت</button>
+            <button type="button" class="mode-option" data-calculation-mode="target" aria-pressed="false">ضخامت از روی وزن هدف</button>
+          </div>
+          <select id="calculation-mode" name="calculation_mode" hidden aria-hidden="true" tabindex="-1">
             <option value="thickness">محاسبه وزن بر اساس ضخامت</option>
             <option value="target">محاسبه ضخامت بر اساس وزن هدف</option>
           </select>
@@ -63,15 +67,16 @@
         </form>
 
         <section class="panel" aria-live="polite">
-          <div class="panel-head"><span class="num">02</span><div><h2>نتیجه محاسبه</h2><p>مساحت خالص، حجم و وزن تخمینی</p></div></div>
+          <div class="panel-head"><span class="num">02</span><div><h2 id="result-heading">نتیجه محاسبه وزن</h2><p id="result-subheading">مساحت خالص، حجم و وزن نظری قطعه</p></div></div>
           <div class="empty-state" id="empty-state"><strong>هنوز محاسبه‌ای انجام نشده</strong><p>پس از انتخاب فایل و ماده، روی «محاسبه وزن» بزنید.</p></div>
           <div id="result" hidden>
-              <div class="weight-box"><span>وزن نظری</span><strong class="num-latin"><bdi id="weight-value">—</bdi> <i>g</i></strong><small id="weight-material">—</small></div>
+              <div class="weight-box"><span id="weight-caption">وزن نظری</span><strong class="num-latin"><bdi id="weight-value">—</bdi> <i>g</i></strong><small id="weight-material">—</small></div>
             <dl class="metrics">
               <div><dt>مساحت خالص</dt><dd><b id="area-value" class="num-latin">—</b><i>mm²</i></dd></div>
               <div><dt>حجم</dt><dd><b id="volume-value" class="num-latin">—</b><i>cm³</i></dd></div>
               <div><dt>ضخامت</dt><dd><b id="thickness-value" class="num-latin">—</b><i>mm</i></dd></div>
               <div><dt>چگالی</dt><dd><b id="density-value" class="num-latin">—</b><i>g/cm³</i></dd></div>
+              <div id="target-weight-result-row" hidden><dt>وزن هدف</dt><dd><b id="target-weight-result-value" class="num-latin">—</b><i>g</i></dd></div>
               <div><dt>مساحت ناخالص</dt><dd><b id="gross-value" class="num-latin">—</b><i>mm²</i></dd></div>
               <div><dt>مساحت حفره‌ها</dt><dd><b id="void-value" class="num-latin">—</b><i>mm²</i></dd></div>
             </dl>
