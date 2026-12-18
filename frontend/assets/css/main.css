@@ -285,3 +285,13 @@ footer{display:flex;justify-content:space-between;gap:12px;padding:16px 2px 0;co
 @media(max-height:700px) and (min-width:1001px){.core-ring-wrap{height:clamp(210px,42vh,310px)}}
 @media(max-width:480px){.core-monitor{padding:8px;gap:9px}.telemetry-cards{gap:5px}.telemetry-card{padding:7px 6px}.telemetry-card strong{font-size:18px}.system-specs{grid-template-columns:1fr 1fr}.core-ring-wrap{height:245px}}
 @media(prefers-reduced-motion:reduce){.core-monitor *{scroll-behavior:auto!important}}
+
+
+/* ---------- انتخاب روشن و مستقل روش محاسبه ---------- */
+.mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 12px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--inset)}
+.mode-option{min-height:38px;padding:7px 10px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--muted);font-size:12px;line-height:1.5;transition:background-color .18s,border-color .18s,color .18s}
+.mode-option:hover:not(:disabled){color:var(--text);background:#15191c}
+.mode-option.is-active{border-color:var(--silver-dim);background:#252b30;color:var(--text);font-weight:600;box-shadow:inset 0 0 0 1px #ffffff08}
+.mode-option:disabled{opacity:.55;cursor:wait}
+#target-weight-result-row{border-top:1px solid var(--line)}
+@media(max-width:480px){.mode-switch{grid-template-columns:1fr}.mode-option{min-height:36px}}
