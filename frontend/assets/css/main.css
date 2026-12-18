@@ -51,6 +51,12 @@ button{cursor:pointer}
 .head-actions{margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap}
 
 .field-label{display:block;margin:0 0 6px;color:var(--silver);font-size:12px}
+.mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;margin:0 0 12px;background:var(--inset);border:1px solid var(--line);border-radius:var(--r)}
+.mode-option{min-height:36px;padding:6px 10px;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--muted);font-size:12px;font-weight:600;transition:background-color .18s,border-color .18s,color .18s}
+.mode-option:hover{color:var(--silver);background:var(--panel)}
+.mode-option.is-active{border-color:rgba(200,169,107,.55);background:rgba(200,169,107,.12);color:var(--gold)}
+.mode-option:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
 input,select{width:100%;height:var(--control-height);padding:var(--control-pad);background:var(--inset);border:1px solid var(--line-2);border-radius:var(--r);color:var(--text);font-size:var(--control-font);outline:0}
 input:focus,select:focus{border-color:var(--silver-dim)}
 input[type=search]{appearance:none}
