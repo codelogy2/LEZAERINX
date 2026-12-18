@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GoldDesign — فعالیت هسته</title>
+<meta name="claude:search" content="A core activity screen: a rotating circular flowchart with glowing pulses, CPU, GPU and RAM usage bars, and a live console. Persian interface with demo data until a core sends real values.">
+<style>
+:root{color-scheme:dark;--line:#1f262b;--dim:#7d868e;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box;margin:0}
+body{background:#050607;color:#e9edf0;font:12px/1.6 Tahoma,sans-serif}
+.core{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:8px;max-width:1500px;margin:auto}
+.ring,.card{border:1px solid var(--line);border-radius:10px;background:#090b0d;overflow:hidden;min-width:0}
+.ring{position:relative;height:clamp(280px,62vh,720px);background:#050607}
+#ring{position:absolute;inset:0;width:100%;height:100%;direction:ltr;cursor:pointer}
+.side{display:flex;flex-direction:column;gap:8px;min-width:0}
+header{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;color:var(--dim);border-bottom:1px solid var(--line)}
+#mode{color:#c9a45c}#mode.on{color:#63c7ba}
+#meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;direction:ltr}
+.m{padding:8px;color:var(--dim)}
+.m b{display:block;font:22px monospace;color:#e9edf0}
+.m small{display:block;font:10px monospace;height:16px}
+.m canvas{display:block;width:100%;height:46px}
+.m.hot{border-color:#ff8b80}.m.hot b{color:#ff8b80}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);direction:ltr}
+dl div{background:#090b0d;padding:6px 10px;min-width:0}
+dt{color:var(--dim);font-size:10px}dd{font:12px monospace;overflow-wrap:anywhere}
+.tools{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-bottom:1px solid var(--line)}
+button,input{font:inherit;background:#0f1316;color:#e9edf0;border:1px solid var(--line);border-radius:6px;padding:4px 9px}
+button{cursor:pointer}[aria-pressed=true]{border-color:#c9a45c;color:#c9a45c}
+input{flex:1 1 120px;min-width:0}
+#con{height:320px;overflow:auto;list-style:none;padding:4px 0;direction:ltr;font:11px/1.6 monospace;overflow-wrap:anywhere}
+#con li{padding:3px 10px;border-left:2px solid transparent}
+#con li:nth-child(even){background:#0c0f11}
+time{color:#5d666d;margin-right:8px}
+em{font-style:normal;display:inline-block;width:40px;margin-right:6px;color:#63c7ba}
+#con [data-l=warn]{border-color:#e3bd6a;color:#e3bd6a}#con [data-l=error]{border-color:#ff8b80;color:#ff8b80}
+#con [data-l] em{color:inherit}#con [data-l=info] em{color:#63c7ba}
+@media(min-width:900px){.core{grid-template-columns:minmax(0,3fr) minmax(360px,2fr)}.ring{height:auto;min-height:620px}}
+</style></head><body>
+<div class="core">
+<div class="ring"><canvas id="ring" aria-label="حلقه‌ی تزئینی فعالیت هسته"></canvas></div>
+<div class="side">
+<div id="meters"><div class="card m" id="cpu">CPU<b>—</b><small></small><canvas aria-label="نمودار CPU"></canvas></div><div class="card m" id="gpu">GPU<b>—</b><small></small><canvas aria-label="نمودار GPU"></canvas></div><div class="card m" id="ram">RAM<b>—</b><small></small><canvas aria-label="نمودار RAM"></canvas></div></div>
+<section class="card"><header><span>اطلاعات سیستم</span><span dir="ltr"><span title="دمای GPU">GPU <span id="temp">—</span></span> · <span id="up">00:00:00</span></span></header><dl id="info"></dl></section>
+<section class="card"><header><span>کنسول هسته</span><span id="mode">در حال اتصال</span></header>
+<div class="tools"><button data-f="" aria-pressed="true">همه</button><button data-f="info" aria-pressed="false">عادی <span id="n-info">0</span></button><button data-f="warn" aria-pressed="false">هشدار <span id="n-warn">0</span></button><button data-f="error" aria-pressed="false">خطا <span id="n-error">0</span></button><input id="find" type="search" placeholder="جستجو" aria-label="جستجو در کنسول"><button id="pause">توقف اسکرول</button><button id="copy">کپی</button><button id="clear">پاک کردن</button></div>
+<ul id="con" aria-label="رویدادهای زنده‌ی هسته"></ul></section>
+</div>
+</div>
+<script>
+const names=['dxf','contour','area','volume','weight','alloy','density','report'],N=8,TAU=Math.PI*2,hands=['parse','close','measure','mix','check','draw'];
+const cv=document.getElementById('ring'),x=cv.getContext('2d'),mk=()=>document.createElement('canvas'),ringC=mk(),glow=mk(),g=glow.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches,rnd=n=>Math.random()*n|0;
+let W,H,R,cx,cy,D,rot=0,T=0,pulses=[],rays=[],total=0,recent=0,log=[],h2=[],p9=[],flash=Array(N).fill(0),hf=Array(6).fill(0),load=Array(6).fill(1),heat=names.map(()=>Array(30).fill(0)),now=Array(N).fill(0);
+function fit(c){const w=c.clientWidth,h=c.clientHeight;c.width=w*D;c.height=h*D;c.getContext('2d').setTransform(D,0,0,D,0,0);return[w,h]}
+function size(){D=Math.min(devicePixelRatio||1,2);[W,H]=fit(cv);if(W<2||H<2){W=0;return}R=Math.max(90,Math.min(W*.47,H*.44));cx=W*.45;cy=H/2;glow.width=Math.ceil(W/4);glow.height=Math.ceil(H/4);g.setTransform(.25,0,0,.25,0,0);prerender()}
+function prerender(){const S=(R+30)*2;ringC.width=ringC.height=S*D;const c=ringC.getContext('2d');c.setTransform(D,0,0,D,S/2*D,S/2*D);
+c.strokeStyle='#39424a';for(const r of[R-20,R+16]){c.beginPath();c.arc(0,0,r,0,TAU);c.stroke()}
+for(let k=0;k<300;k++){c.save();c.rotate(k/300*TAU);c.fillStyle=`rgba(215,228,240,${.12+Math.random()*.45})`;let p=R-17;while(p<R+12){const l=1+rnd(6);if(Math.random()<.6)c.fillRect(p,0,l,1.1);p+=l+1}c.restore()}
+c.font='7px monospace';c.textAlign='center';names.forEach((n,i)=>{c.save();c.rotate(i/N*TAU+Math.PI/2);c.fillStyle='#050607';c.fillRect(-32,-R-7,64,12);c.fillStyle='#e9edf0';c.fillText(n,0,-R+2);c.restore()})}
+const pol=(a,r)=>[cx+Math.cos(a)*r,cy+Math.sin(a)*r];
+const src=i=>pol(rot+i/N*TAU,R-22),hub=()=>[cx,cy],hn=j=>pol(-rot*.6+j/6*TAU,R*.5);
+function spawn(hot){const a=rnd(N),b=(a+1+rnd(N-1))%N,j=rnd(6);pulses.push({a,b,j,s:0,t:0,v:.022+Math.random()*.018,hot})}
+function leg(p){return p.s==0?[src(p.a),hub()]:p.s==1?[hub(),hn(p.j)]:[hn(p.j),src(p.b)]}
+function at(A,B,t){const mx=(A[0]+B[0])/2-(B[1]-A[1])*.22,my=(A[1]+B[1])/2+(B[0]-A[0])*.22,u=1-t;return[u*u*A[0]+2*u*t*mx+t*t*B[0],u*u*A[1]+2*u*t*my+t*t*B[1]]}
+function line(c,A,B,f,t){c.beginPath();for(let k=0;k<=10;k++)c.lineTo(...at(A,B,f+(t-f)*k/10));c.stroke()}
+function dot(p,r,f){x.fillStyle='#050607';x.strokeStyle=`rgba(230,240,250,${.4+f*.6})`;x.lineWidth=1;x.beginPath();x.arc(...p,r+f*3,0,TAU);x.fill();x.stroke()}
+function callout(p,a,b,ox,oy){const w=108,bx=Math.max(4,Math.min(W-w-4,p[0]+ox)),by=Math.max(4,Math.min(H-32,p[1]+oy));x.strokeStyle='#6d767d';x.lineWidth=1;x.beginPath();x.moveTo(...p);x.lineTo(bx,by+14);x.stroke();x.fillStyle='rgba(5,6,7,.88)';x.fillRect(bx,by,w,28);x.fillStyle='#fff';x.fillRect(bx,by,2,28);x.textAlign='left';x.font='8px monospace';x.fillText(a,bx+7,by+11);x.fillStyle='#8a939a';x.fillText(b,bx+7,by+22)}
+function frame(){if(!W){requestAnimationFrame(frame);return}T++;if(!still)rot+=.002;
+if(pulses.length<70&&Math.random()<.5)spawn();
+x.clearRect(0,0,W,H);g.clearRect(0,0,W,H);
+x.lineWidth=.6;x.strokeStyle='rgba(170,190,205,.11)';
+for(let i=0;i<N;i++)line(x,src(i),hub(),0,1);
+for(let j=0;j<6;j++){line(x,hub(),hn(j),0,1);for(let i=0;i<N;i++)line(x,hn(j),src(i),0,1)}
+x.globalCompositeOperation=g.globalCompositeOperation='lighter';
+pulses.forEach(p=>{p.t+=p.v;const t=Math.min(p.t,1),[A,B]=leg(p);
+for(let k=0;k<4;k++){x.strokeStyle=`rgba(225,240,255,${.12+k*.22})`;x.lineWidth=.5+k*.45;line(x,A,B,Math.max(t-.4+k*.1,0),t)}
+g.strokeStyle=p.hot?'#fff':'#7fb6e8';g.lineWidth=p.hot?9:6;line(g,A,B,Math.max(t-.25,0),t);
+x.fillStyle='#fff';x.beginPath();x.arc(...at(A,B,t),p.hot?2.6:1.7,0,TAU);x.fill();
+if(p.t>=1){p.t=0;p.s++;if(p.s==2){hf[p.j]=1;load[p.j]++}
+if(p.s==3){flash[p.b]=1;now[p.b]++;total++;recent++;rays.push({a:p.b/N*TAU+(Math.random()-.5)*.6,l:1});log.unshift(names[p.a]+' → '+names[p.b]);log.length=Math.min(log.length,6)}}});
+pulses=pulses.filter(p=>p.s<3);
+x.drawImage(glow,0,0,W,H);x.drawImage(glow,-5,-5,W+10,H+10);
+x.globalCompositeOperation='source-over';
+x.save();x.translate(cx,cy);x.rotate(rot);x.drawImage(ringC,-R-30,-R-30,(R+30)*2,(R+30)*2);x.restore();
+rays.forEach(r=>{r.l-=.025;const a=r.a+rot,d=(1-r.l)*R*.7;x.strokeStyle=`rgba(220,235,255,${Math.max(r.l,0)*.7})`;x.beginPath();x.moveTo(...pol(a,R+18+d*.4));x.lineTo(...pol(a,R+30+d));x.stroke()});rays=rays.filter(r=>r.l>0);
+names.forEach((n,i)=>{dot(src(i),3,flash[i]);flash[i]*=.9});
+hands.forEach((n,j)=>{const p=hn(j);dot(p,5,hf[j]);x.fillStyle='#aab3ba';x.font='8px monospace';x.textAlign='center';x.fillText(n,p[0],p[1]+17);hf[j]*=.9});
+dot(hub(),13,.5+Math.sin(T/15)*.3);x.fillStyle='#fff';x.textAlign='center';x.fillText('core',cx,cy+27);
+callout(hub(),'CORE','queued '+pulses.filter(p=>!p.s).length,-135,-75);
+const k=Math.floor(T/240)%N;callout(src(k),names[k].toUpperCase(),now[k]+' active',20,22);
+requestAnimationFrame(frame)}
+cv.onclick=()=>{for(let i=0;i<30;i++)spawn(true)};
+new ResizeObserver(()=>requestAnimationFrame(size)).observe(cv.parentElement);size();frame();
+
+/* داده‌های واقعی سیستم و کنسول رویدادها — حلقه‌ی انیمیشن بالاتر عمداً دست‌نخورده است. */
+let live=false,paused=false,only='',lastGpuState=null,lastConnection=null;
+const $=id=>document.getElementById(id),keys=['cpu','gpu','ram'],hist={cpu:[],gpu:[],ram:[]},col={cpu:'#9fd0ff',gpu:'#c9a45c',ram:'#63c7ba'},count={info:0,warn:0,error:0},t0=Date.now();
+const con=$('con'),mode=$('mode');
+function chart(k){const c=$(k).querySelector('canvas'),w=c.clientWidth,h=c.clientHeight;if(!w)return;c.width=w*D;c.height=h*D;const q=c.getContext('2d');q.scale(D,D);q.strokeStyle='#1b2126';for(const f of[.25,.5,.75]){q.beginPath();q.moveTo(0,h*f);q.lineTo(w,h*f);q.stroke()}let pen=false,first=null,last;q.beginPath();hist[k].forEach((v,i)=>{if(v==null){pen=false;return}const px=w-(hist[k].length-1-i)*w/59,py=h-1-v/100*(h-3);pen?q.lineTo(px,py):q.moveTo(px,py);pen=true;first??=px;last=px});q.strokeStyle=col[k];q.lineWidth=1.5;q.stroke();if(first!=null&&hist[k].every(v=>v!=null)){q.lineTo(last,h);q.lineTo(first,h);q.globalAlpha=.12;q.fillStyle=col[k];q.fill()}}
+function visible(li){li.hidden=!!(only&&li.dataset.l!==only)||!li.textContent.toLowerCase().includes($('find').value.toLowerCase())}
+const stick=()=>{if(!paused)con.scrollTop=con.scrollHeight};
+function appendLog(msg,level='info',time=new Date()){const l=level==='warn'||level==='error'?level:'info',li=document.createElement('li'),t=document.createElement('time'),tag=document.createElement('em');li.dataset.l=l;t.textContent=time instanceof Date?time.toLocaleTimeString('en-GB'):new Date(time).toLocaleTimeString('en-GB');tag.textContent=l;li.append(t,tag,String(msg));visible(li);con.append(li);count[l]++;$('n-'+l).textContent=count[l];while(con.children.length>500)con.firstChild.remove();stick()}
+function show(d){for(const k of keys){if(!(k in d))continue;const ok=Number.isFinite(d[k]),v=ok?Math.max(0,Math.min(100,d[k])):null,el=$(k);el.querySelector('b').textContent=ok?Math.round(v)+'%':'—';hist[k].push(v);if(hist[k].length>60)hist[k].shift();const a=hist[k].filter(z=>z!=null);el.querySelector('small').textContent=a.length?'بیشینه '+Math.round(Math.max(...a))+'%':(k==='gpu'?'در دسترس نیست':'');el.classList.toggle('hot',v>=85);chart(k)}
+ if('temp' in d)$('temp').textContent=Number.isFinite(d.temp)?Math.round(d.temp)+'°C':'—';
+ if(d.info)for(const[k,v]of Object.entries(d.info)){let e=[...$('info').children].find(z=>z.dataset.k===k);if(!e){e=document.createElement('div');e.dataset.k=k;e.append(document.createElement('dt'),document.createElement('dd'));e.firstChild.textContent=k;$('info').append(e)}e.lastChild.textContent=v}
+ if(d.msg!=null)appendLog(d.msg,d.level||'info',d.time);
+}
+function reset(){con.textContent='';$('info').textContent='';for(const k in count){count[k]=0;$('n-'+k).textContent=0}for(const k of keys)hist[k].length=0}
+// رابط سازگار برای ارسال رویدادهای واقعی از سایر بخش‌های رابط کاربری.
+window.coreFeed=d=>{live=true;mode.textContent='زنده';mode.className='on';show(d);if(d.msg!=null&&pulses.length<140)for(let i=0;i<2;i++)spawn(true)};
+function setConnection(ok){if(lastConnection===ok)return;lastConnection=ok;if(ok){mode.textContent='زنده';mode.className='on';appendLog('ارتباط با سرویس پایش سیستم برقرار شد.','info')}else{mode.textContent='قطع ارتباط';mode.className='';appendLog('دریافت اطلاعات سیستم ناموفق بود؛ تلاش مجدد ادامه دارد.','error')}}
+async function pollSystem(){try{const r=await fetch('/api/system/metrics',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();setConnection(true);show({cpu:d.cpu_percent,gpu:d.gpu_percent,ram:d.ram_percent,temp:d.gpu_temperature_c,info:d.info});
+ const gs=d.gpu_available?'available':'unavailable';if(lastGpuState!==gs){lastGpuState=gs;appendLog(d.gpu_available?'اطلاعات GPU از درایور دریافت شد.':'آمار GPU در این سیستم/درایور در دسترس نیست؛ مقدار ساختگی نمایش داده نمی‌شود.',d.gpu_available?'info':'warn')}
+ if(d.cpu_percent>=90)appendThreshold('CPU',d.cpu_percent);if(d.ram_percent>=90)appendThreshold('RAM',d.ram_percent);
+ }catch(e){setConnection(false)}}
+let lastThreshold={};function appendThreshold(k,v){const now=Date.now();if(now-(lastThreshold[k]||0)>30000){appendLog(`مصرف ${k} بالا است: ${Math.round(v)}٪`,'warn');lastThreshold[k]=now}}
+// دریافت رویدادهای واقعی محاسبات از تب اصلی GoldDesign، بدون تغییر حلقه‌ی انیمیشن.
+let eventChannel=null;try{eventChannel=new BroadcastChannel('golddesign-core-events');eventChannel.onmessage=e=>{const d=e.data;if(d?.type==='log')window.coreFeed({msg:d.message,level:d.level,time:d.time})}}catch{}
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{only=b.dataset.f;document.querySelectorAll('[data-f]').forEach(z=>z.setAttribute('aria-pressed',z===b));[...con.children].forEach(visible);stick()});
+$('find').oninput=()=>[...con.children].forEach(visible);
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'ادامه‌ی اسکرول':'توقف اسکرول';stick()};
+$('clear').onclick=()=>{con.textContent='';for(const k in count){count[k]=0;$('n-'+k).textContent=0}};
+$('copy').onclick=e=>{const text=[...con.children].filter(z=>!z.hidden).map(z=>[...z.childNodes].map(c=>c.textContent).join(' ')).join('\n');navigator.clipboard?.writeText(text).then(()=>e.target.textContent='کپی شد',()=>e.target.textContent='کپی نشد');setTimeout(()=>e.target.textContent='کپی',1500)};
+setInterval(()=>{const u=Math.floor((Date.now()-t0)/1000);$('up').textContent=[u/3600,u/60%60,u%60].map(v=>String(Math.floor(v)).padStart(2,'0')).join(':')},1000);
+new ResizeObserver(()=>keys.forEach(chart)).observe($('meters'));
+appendLog('صفحه‌ی پایش هسته راه‌اندازی شد.','info');appendLog('نمودار حلقه‌ای، نمایش گرافیکی مسیرهای نمونه است؛ سنجه‌های سخت‌افزاری از سیستم خوانده می‌شوند.','warn');pollSystem();setInterval(pollSystem,1500);
+</script></body></html>
