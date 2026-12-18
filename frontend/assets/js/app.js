@@ -434,6 +434,9 @@ function setBusy(on) {
   ["calculate-btn", "calculation-mode", "dxf-file", "unit", "material"].forEach((id) => {
     $(id).disabled = on;
   });
+  document.querySelectorAll("[data-calculation-mode]").forEach((button) => {
+    button.disabled = on;
+  });
   $("thickness").disabled = on || targetMode;
   $("target-weight").disabled = on || !targetMode;
 
@@ -467,8 +470,16 @@ function countUp(el, value, digits, ms = 650) {
 function fillResult(d) {
   $("empty-state").hidden = true; $("result").hidden = false;
   const m = state.materials[d.material_id];
+  const targetMode = d.mode === "target_weight";
+  $("weight-caption").textContent = targetMode ? "وزن محاسبه‌شده" : "وزن نظری";
+  $("result-heading").textContent = targetMode ? "نتیجه محاسبه ضخامت" : "نتیجه محاسبه وزن";
+  $("result-subheading").textContent = targetMode
+    ? "ضخامت لازم برای رسیدن به وزن هدف؛ وزن محاسبه‌شده باید با هدف منطبق باشد."
+    : "مساحت خالص، حجم و وزن نظری بر اساس ضخامت ورق.";
+  $("target-weight-result-row").hidden = !targetMode;
+  $("target-weight-result-value").textContent = targetMode ? nf(d.target_weight_g, 4) : "—";
   $("weight-material").textContent = bidi(m ? `${m.label} · ${m.kind_label || ""}` : d.material_id);
-  $("thickness-value").textContent = nf(d.thickness_mm, d.mode === "target_weight" ? 6 : 3);
+  $("thickness-value").textContent = nf(d.thickness_mm, targetMode ? 6 : 3);
   $("density-value").textContent = nf(d.density_g_cm3, 4);
   $("gross-value").textContent = nf(d.gross_area_mm2, 4);
   $("void-value").textContent = nf(d.void_area_mm2, 4);
@@ -541,6 +552,15 @@ async function runAnalysis(event) {
 
   // یکسان‌سازی نام فیلدها برای نمایش مشترک نتیجه در هر دو حالت.
   if (mode === "target") {
+    if (!Number.isFinite(data.required_thickness_mm) || data.required_thickness_mm <= 0 ||
+        !Number.isFinite(data.target_weight_g) || data.target_weight_g <= 0 ||
+        !Number.isFinite(data.calculated_weight_g) || data.calculated_weight_g <= 0) {
+      setOps("error", "پاسخ سرور ناقص است");
+      err.textContent = "پاسخ حالت وزن هدف از سرور کامل یا معتبر نیست؛ نسخه Backend را بررسی کنید.";
+      log(err.textContent, "error");
+      setBusy(false);
+      return;
+    }
     data.mode = "target_weight";
     data.thickness_mm = data.required_thickness_mm;
     data.weight_g = data.calculated_weight_g;
@@ -615,12 +635,30 @@ function updateCalculationMode() {
   const targetMode = $("calculation-mode").value === "target";
   $("thickness-field").hidden = targetMode;
   $("target-weight-field").hidden = !targetMode;
-  $("thickness").disabled = targetMode;
-  $("target-weight").disabled = !targetMode;
+  $("thickness").disabled = state.busy || targetMode;
+  $("target-weight").disabled = state.busy || !targetMode;
+
+  document.querySelectorAll("[data-calculation-mode]").forEach((button) => {
+    const active = button.dataset.calculationMode === (targetMode ? "target" : "thickness");
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+    button.disabled = state.busy;
+  });
+
   $("calculate-btn-label").textContent = targetMode ? "محاسبه ضخامت موردنیاز" : "محاسبه وزن";
   const subtitle = $("calculator-form").querySelector(".panel-head p");
   if (subtitle) subtitle.textContent = targetMode ? "فایل DXF، وزن هدف و جنس" : "فایل DXF، ضخامت و جنس";
 }
+document.querySelectorAll("[data-calculation-mode]").forEach((button) => {
+  button.addEventListener("click", () => {
+    if (state.busy) return;
+    $("calculation-mode").value = button.dataset.calculationMode;
+    $("calculation-mode").dispatchEvent(new Event("change", { bubbles: true }));
+    hideResult();
+    resetStages();
+    $("form-error").textContent = "";
+  });
+});
 $("calculation-mode").addEventListener("change", updateCalculationMode);
 updateCalculationMode();
 $("calculator-form").addEventListener("submit", runAnalysis);
