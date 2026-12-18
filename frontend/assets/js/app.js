@@ -426,11 +426,26 @@ $("material").addEventListener("change", updateDensity);
 
 function updateCalculationMode() {
   const targetMode = $("calculation-mode").value === "target_weight";
-  $("thickness-field").hidden = targetMode;
-  $("target-weight-field").hidden = !targetMode;
+  const thicknessField = $("thickness-field");
+  const targetField = $("target-weight-field");
+  thicknessField.hidden = targetMode;
+  targetField.hidden = !targetMode;
+  thicknessField.setAttribute("aria-hidden", String(targetMode));
+  targetField.setAttribute("aria-hidden", String(!targetMode));
+  document.querySelectorAll(".mode-option").forEach((button) => {
+    const active = button.dataset.mode === (targetMode ? "target_weight" : "thickness");
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
   $("calculate-btn").querySelector("span").textContent = targetMode ? "محاسبه ضخامت از وزن هدف" : "محاسبه وزن";
+  $("form-error").textContent = "";
 }
 $("calculation-mode").addEventListener("change", updateCalculationMode);
+document.querySelectorAll(".mode-option").forEach((button) => button.addEventListener("click", () => {
+  if (state.busy) return;
+  $("calculation-mode").value = button.dataset.mode;
+  $("calculation-mode").dispatchEvent(new Event("change", { bubbles: true }));
+}));
 updateCalculationMode();
 
 /* ---------------- اجرای تحلیل و انیمیشن مراحل ---------------- */
