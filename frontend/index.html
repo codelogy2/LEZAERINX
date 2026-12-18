@@ -31,7 +31,11 @@
           </label>
 
           <label class="field-label" for="calculation-mode">روش محاسبه</label>
-          <select id="calculation-mode" name="calculation_mode">
+          <div class="mode-switch" role="group" aria-label="روش محاسبه">
+            <button type="button" class="mode-option is-active" data-mode="thickness" aria-pressed="true">وزن از ضخامت</button>
+            <button type="button" class="mode-option" data-mode="target_weight" aria-pressed="false">ضخامت از وزن هدف</button>
+          </div>
+          <select id="calculation-mode" name="calculation_mode" hidden aria-hidden="true" tabindex="-1">
             <option value="thickness">محاسبه وزن بر اساس ضخامت ورق</option>
             <option value="target_weight">محاسبه ضخامت بر اساس وزن هدف</option>
           </select>
