@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a0b0c">
   <title>GoldDesign | تحلیل هندسه و برآورد وزن</title>
-  <link rel="stylesheet" href="/assets/css/main.css">
+  <link rel="stylesheet" href="/assets/css/main.css?v=20261218-2045">
 </head>
 <body>
   <div class="shell">
@@ -30,8 +30,16 @@
             <input id="dxf-file" name="file" type="file" accept=".dxf,application/dxf">
           </label>
 
-          <label class="field-label" for="calculation-mode">روش محاسبه</label>
-          <select id="calculation-mode" name="calculation_mode">
+          <span class="field-label">روش محاسبه</span>
+          <div class="mode-switch" role="group" aria-label="روش محاسبه">
+            <button type="button" class="mode-option is-active" data-mode="thickness" aria-pressed="true">
+              <strong>وزن از ضخامت</strong><small>ضخامت را وارد می‌کنید</small>
+            </button>
+            <button type="button" class="mode-option" data-mode="target_weight" aria-pressed="false">
+              <strong>ضخامت از وزن هدف</strong><small>وزن دلخواه را وارد می‌کنید</small>
+            </button>
+          </div>
+          <select id="calculation-mode" name="calculation_mode" hidden aria-hidden="true" tabindex="-1">
             <option value="thickness">محاسبه وزن بر اساس ضخامت ورق</option>
             <option value="target_weight">محاسبه ضخامت بر اساس وزن هدف</option>
           </select>
@@ -228,7 +236,7 @@
 
     <footer><span>GoldDesign 2.3</span><span>پردازش فایل‌ها به‌صورت محلی روی همین کامپیوتر انجام می‌شود. وزن، تخمینی است و جایگزین وزن‌کشی واقعی نیست.</span></footer>
   </div>
-  <script src="/assets/js/app.js" defer></script>
-  <script src="/assets/js/core-monitor.js" defer></script>
+  <script src="/assets/js/app.js?v=20261218-2045" defer></script>
+  <script src="/assets/js/core-monitor.js?v=20261218-2045" defer></script>
 </body>
 </html>
