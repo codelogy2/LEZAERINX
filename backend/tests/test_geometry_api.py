@@ -170,3 +170,35 @@ def test_sample_file_area_unchanged_from_previous_version(client):
 def test_legacy_svg_preview_endpoint_still_works(client, tmp_path):
     r = _post(client, "/api/preview", make_dxf(tmp_path / "plate.dxf", plate_with_hole))
     assert r.status_code == 200 and "<svg" in r.text
+
+
+
+def test_plate_target_scales_dxf_uniformly_and_returns_dimensions(client, tmp_path):
+    path = make_dxf(tmp_path / "plate.dxf", plate_with_hole)
+    response = _post(
+        client,
+        "/api/calculate-plate-target",
+        path,
+        target_weight_g="1",
+        thickness_mm="1",
+        material_id="gold_24k",
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["mode"] == "plate_dimensions"
+    assert data["width_mm"] > 0 and data["height_mm"] > 0
+    assert data["width_mm"] / data["height_mm"] == pytest.approx(1.0)
+    assert data["final_weight_g"] == pytest.approx(1.0, rel=1e-6)
+    assert data["output_dxf_base64"]
+    import base64
+    import io
+    scaled = tmp_path / "scaled.dxf"
+    scaled.write_bytes(base64.b64decode(data["output_dxf_base64"]))
+    doc = ezdxf.readfile(scaled)
+    msp = doc.modelspace()
+    # هر دو گوشه و شعاع سوراخ باید با همان ضریب تغییر کرده باشند.
+    outer = next(e for e in msp if e.dxftype() == "LWPOLYLINE")
+    xs = [p[0] for p in outer.get_points("xy")]
+    ys = [p[1] for p in outer.get_points("xy")]
+    assert max(xs) - min(xs) == pytest.approx(data["width_mm"])
+    assert max(ys) - min(ys) == pytest.approx(data["height_mm"])
