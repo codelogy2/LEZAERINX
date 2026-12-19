@@ -430,9 +430,20 @@ function updateCalculationMode() {
   const plateMode = mode === "plate_dimensions";
   $("thickness-field").hidden = targetMode;
   $("target-weight-field").hidden = !targetMode && !plateMode;
+  document.querySelectorAll(".mode-option").forEach((button) => {
+    const active = button.dataset.mode === mode;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
   $("calculate-btn").querySelector("span").textContent = targetMode ? "محاسبه ضخامت از وزن هدف" : plateMode ? "محاسبه ابعاد پلاک" : "محاسبه وزن";
 }
-$("calculation-mode").addEventListener("change", updateCalculationMode);
+document.querySelectorAll(".mode-option").forEach((button) => {
+  button.addEventListener("click", () => {
+    if (state.busy) return;
+    $("calculation-mode").value = button.dataset.mode;
+    updateCalculationMode();
+  });
+});
 updateCalculationMode();
 
 /* ---------------- اجرای تحلیل و انیمیشن مراحل ---------------- */
@@ -442,6 +453,7 @@ function setBusy(on) {
   const mode = $("calculation-mode").value;
   $("calculate-btn").querySelector("span").textContent = on ? "در حال تحلیل…" : (mode === "target_weight" ? "محاسبه ضخامت از وزن هدف" : mode === "plate_dimensions" ? "محاسبه ابعاد پلاک" : "محاسبه وزن");
   ["dxf-file", "unit", "material", "thickness", "target-weight", "calculation-mode"].forEach((id) => { $(id).disabled = on; });
+  document.querySelectorAll(".mode-option").forEach((button) => { button.disabled = on; });
 }
 function geoPhase(phase) { gGeo.dataset.phase = phase; }
 async function revealPaths(totalMs) {
