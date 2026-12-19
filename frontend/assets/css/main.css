@@ -1,4 +1,4 @@
-/* GoldDesign 2.4.1 — رابط صنعتی و مینیمال: گرافیتی، نقره‌ای، طلایی محدود، فیروزه‌ای فقط برای وضعیت تحلیل */
+/* GoldDesign 1.1 — رابط صنعتی و مینیمال: گرافیتی، نقره‌ای، طلایی محدود، فیروزه‌ای فقط برای وضعیت تحلیل */
 @font-face{font-family:GD-Noto;src:url("/assets/fonts/NotoSansArabic-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
 @font-face{font-family:GD-Noto;src:url("/assets/fonts/NotoSansArabic-SemiBold.ttf") format("truetype");font-weight:600 800;font-display:swap}
 @font-face{font-family:GD-Inter;src:url("/assets/fonts/Inter-Regular.otf") format("opentype");font-weight:400;font-display:swap}
@@ -34,7 +34,10 @@ button{cursor:pointer}
 
 .shell{width:calc(100% - 48px);max-width:1760px;margin:0 auto;padding:20px 0 18px}
 .topbar{display:flex;align-items:center;gap:14px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
-.brand-mark{width:40px;height:40px;border:1px solid var(--gold);border-radius:var(--r);display:grid;place-items:center;color:var(--gold);font:700 15px var(--sans);letter-spacing:.5px}
+.brand-logo-slot{width:72px;height:72px;flex:0 0 72px;display:flex;align-items:center;justify-content:center;overflow:visible;border:0;border-radius:0;padding:0;margin:0;background:transparent;position:relative}
+.brand-logo-slot img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;border:0;padding:0;margin:0;background:transparent}
+.brand-copy{min-width:0}
+@media(max-width:640px){.brand-logo-slot{width:56px;height:56px;flex-basis:56px}}
 .brand-copy h1{margin:0;font-size:19px;line-height:1.3;font-weight:700;letter-spacing:.2px}
 .brand-copy p{margin:0;color:var(--muted);font-size:12px}
 .local-tag{margin-inline-start:auto;border:1px solid var(--line-2);border-radius:20px;padding:3px 12px;color:var(--silver-dim);font-size:11px}
@@ -75,12 +78,12 @@ select{margin-bottom:0}
 .file-drop small{color:var(--muted);font-size:11px}
 .file-drop input{display:none}
 
-.primary-btn{width:100%;height:42px;margin-top:16px;border:1px solid var(--silver);border-radius:var(--r);background:var(--silver);color:#101214;font-weight:700;font-size:13px;transition:background-color .2s,opacity .2s}
-.primary-btn:hover{background:#d8dee3}
+.primary-btn{width:100%;height:42px;margin-top:16px;border:1px solid var(--gold);border-radius:var(--r);background:linear-gradient(180deg,#d6b978,#b89450);color:#17130b;font-weight:700;font-size:13px;box-shadow:0 2px 10px #c8a96b18;transition:background-color .2s,box-shadow .2s,opacity .2s}
+.primary-btn:hover{background:linear-gradient(180deg,#e4ca8e,#c8a96b);box-shadow:0 3px 14px #c8a96b30}
 .primary-btn:disabled{opacity:.5;cursor:wait}
 .primary-btn.small{width:auto;height:34px;margin:0;padding:0 16px;font-size:12px}
-.ghost-btn{height:28px;padding:0 11px;border:1px solid var(--line-2);border-radius:var(--r);background:transparent;color:var(--silver);font-size:11.5px;transition:border-color .2s,background-color .2s}
-.ghost-btn:hover{border-color:var(--silver-dim);background:var(--panel-2)}
+.ghost-btn{height:28px;padding:0 11px;border:1px solid #75613e;border-radius:var(--r);background:linear-gradient(180deg,#211d15,#15130f);color:var(--gold);font-size:11.5px;transition:border-color .2s,background-color .2s,color .2s}
+.ghost-btn:hover{border-color:var(--gold);background:#292216;color:#e6ca8e}
 
 .empty-state{padding:26px 10px;text-align:center;border:1px dashed var(--line);border-radius:var(--r);color:var(--muted)}
 .empty-state strong{display:block;color:var(--silver);font-size:12.5px}
@@ -184,7 +187,7 @@ select{margin-bottom:0}
 .log-tools{display:flex;gap:6px;margin-bottom:8px}
 .log-tools button{height:26px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:transparent;color:var(--muted);font-size:11.5px}
 .log-tools button b{font-weight:600;margin-inline-start:4px;font-variant-numeric:tabular-nums}
-.log-tools button.is-on{border-color:var(--silver-dim);color:var(--text)}
+.log-tools button.is-on{border-color:#75613e;color:var(--gold);background:#1d1911}
 .log{height:clamp(190px,28vh,280px);overflow:auto;padding:8px 10px;background:var(--inset);border:1px solid var(--line);border-radius:var(--r);font:11.5px/1.75 var(--mono);scrollbar-width:thin;scrollbar-color:#3a4147 transparent}
 .log .ln{display:grid;grid-template-columns:62px 42px minmax(0,1fr);gap:8px;padding:1px 0;color:#b4bcc2;direction:ltr;text-align:left}
 .log .ln time{color:var(--faint)}
@@ -198,11 +201,11 @@ select{margin-bottom:0}
 /* ---------- مواد و آلیاژها ---------- */
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:14px;overflow-x:auto}
 .tabs button{padding:8px 16px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font-size:12.5px;white-space:nowrap}
-.tabs button.is-on{color:var(--text);border-bottom-color:var(--silver)}
+.tabs button.is-on{color:var(--gold);border-bottom-color:var(--gold)}
 .catalog-tools{display:grid;grid-template-columns:minmax(220px,1fr) auto;gap:12px;align-items:center;margin-bottom:12px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chips button{height:30px;padding:0 12px;border:1px solid var(--line-2);border-radius:20px;background:transparent;color:var(--muted);font-size:11.5px}
-.chips button.is-on{color:var(--text);border-color:var(--silver-dim);background:var(--panel-2)}
+.chips button.is-on{color:var(--gold);border-color:#75613e;background:#1d1911}
 .split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
 .list{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--inset);scrollbar-width:thin;scrollbar-color:#3a4147 transparent}
 .element-list{margin-top:8px}
