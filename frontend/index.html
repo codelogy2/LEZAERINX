@@ -34,6 +34,7 @@
           <select id="calculation-mode" name="calculation_mode">
             <option value="thickness">محاسبه وزن بر اساس ضخامت ورق</option>
             <option value="target_weight">محاسبه ضخامت بر اساس وزن هدف</option>
+            <option value="plate_dimensions">محاسبه ابعاد پلاک از وزن هدف</option>
           </select>
           <div class="field-grid">
             <div id="thickness-field">
@@ -72,6 +73,8 @@
               <div><dt>ضخامت</dt><dd><b id="thickness-value" class="num-latin">—</b><i>mm</i></dd></div>
               <div><dt>چگالی</dt><dd><b id="density-value" class="num-latin">—</b><i>g/cm³</i></dd></div>
               <div id="target-weight-result-row" hidden><dt>وزن هدف</dt><dd><b id="target-weight-result" class="num-latin">—</b><i>g</i></dd></div>
+              <div id="plate-dimensions-result-row" hidden><dt>عرض × ارتفاع نهایی</dt><dd><b id="plate-dimensions-result" class="num-latin">—</b><i>mm</i></dd></div>
+              <div id="plate-scale-result-row" hidden><dt>ضریب تغییر اندازه</dt><dd><b id="plate-scale-result" class="num-latin">—</b><i>×</i></dd></div>
               <div><dt>مساحت ناخالص</dt><dd><b id="gross-value" class="num-latin">—</b><i>mm²</i></dd></div>
               <div><dt>مساحت حفره‌ها</dt><dd><b id="void-value" class="num-latin">—</b><i>mm²</i></dd></div>
             </dl>
@@ -82,6 +85,7 @@
               <div><dt>پهنهٔ نقشه</dt><dd id="result-bounds" class="num-latin">—</dd></div>
               <div><dt>موجودیت‌های نامعتبر</dt><dd id="result-invalid" class="num-latin">—</dd></div>
             </dl>
+            <button type="button" class="ghost-btn" id="download-scaled-dxf" hidden>دانلود DXF با ابعاد جدید</button>
             <div class="warn-box" id="warnings" hidden><strong>هشدارهای تحلیل</strong><ul id="warning-list"></ul></div>
           </div>
         </section>
