@@ -418,7 +418,7 @@ def calculate_dxf_plate_target_dimensions(
         for entity in entities:
             try:
                 entity.transform(matrix)
-                entity.translate(dx, dy, 0)
+                entity.transform(Matrix44.translate(dx, dy, 0))
             except Exception as exc:
                 raise CalculationError(
                     f"موجودیت {entity.dxftype()} (شناسه {entity.dxf.handle}) قابل تغییر اندازه مطمئن نیست؛ فایل خروجی ساخته نشد.",
