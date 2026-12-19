@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a0b0c">
   <title>GoldDesign | تحلیل هندسه و برآورد وزن</title>
-  <link rel="stylesheet" href="/assets/css/main.css?v=2.4.0">
+  <link rel="stylesheet" href="/assets/css/main.css?v=2.4.1">
 </head>
 <body>
   <div class="shell">
@@ -31,7 +31,12 @@
           </label>
 
           <label class="field-label" for="calculation-mode">روش محاسبه</label>
-          <select id="calculation-mode" name="calculation_mode">
+          <div class="mode-switch" role="group" aria-label="روش محاسبه">
+            <button type="button" class="mode-option is-active" data-mode="thickness" aria-pressed="true">وزن از ضخامت</button>
+            <button type="button" class="mode-option" data-mode="target_weight" aria-pressed="false">ضخامت از وزن هدف</button>
+            <button type="button" class="mode-option" data-mode="plate_dimensions" aria-pressed="false">ابعاد پلاک</button>
+          </div>
+          <select id="calculation-mode" name="calculation_mode" hidden aria-hidden="true" tabindex="-1">
             <option value="thickness">محاسبه وزن بر اساس ضخامت ورق</option>
             <option value="target_weight">محاسبه ضخامت بر اساس وزن هدف</option>
             <option value="plate_dimensions">محاسبه ابعاد پلاک از وزن هدف</option>
@@ -232,7 +237,7 @@
 
     <footer><span>GoldDesign 2.4</span><span>پردازش فایل‌ها به‌صورت محلی روی همین کامپیوتر انجام می‌شود. وزن، تخمینی است و جایگزین وزن‌کشی واقعی نیست.</span></footer>
   </div>
-  <script src="/assets/js/app.js?v=2.4.0" defer></script>
+  <script src="/assets/js/app.js?v=2.4.1" defer></script>
   <script src="/assets/js/core-monitor.js?v=2.4.0" defer></script>
 </body>
 </html>
