@@ -285,3 +285,6 @@ footer{display:flex;justify-content:space-between;gap:12px;padding:16px 2px 0;co
 @media(max-height:700px) and (min-width:1001px){.core-ring-wrap{height:clamp(210px,42vh,310px)}}
 @media(max-width:480px){.core-monitor{padding:8px;gap:9px}.telemetry-cards{gap:5px}.telemetry-card{padding:7px 6px}.telemetry-card strong{font-size:18px}.system-specs{grid-template-columns:1fr 1fr}.core-ring-wrap{height:245px}}
 @media(prefers-reduced-motion:reduce){.core-monitor *{scroll-behavior:auto!important}}
+
+
+#download-scaled-dxf{margin-top:12px}
