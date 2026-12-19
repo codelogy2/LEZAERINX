@@ -425,10 +425,12 @@ function updateDensity() {
 $("material").addEventListener("change", updateDensity);
 
 function updateCalculationMode() {
-  const targetMode = $("calculation-mode").value === "target_weight";
+  const mode = $("calculation-mode").value;
+  const targetMode = mode === "target_weight";
+  const plateMode = mode === "plate_dimensions";
   $("thickness-field").hidden = targetMode;
-  $("target-weight-field").hidden = !targetMode;
-  $("calculate-btn").querySelector("span").textContent = targetMode ? "محاسبه ضخامت از وزن هدف" : "محاسبه وزن";
+  $("target-weight-field").hidden = !targetMode && !plateMode;
+  $("calculate-btn").querySelector("span").textContent = targetMode ? "محاسبه ضخامت از وزن هدف" : plateMode ? "محاسبه ابعاد پلاک" : "محاسبه وزن";
 }
 $("calculation-mode").addEventListener("change", updateCalculationMode);
 updateCalculationMode();
@@ -437,7 +439,8 @@ updateCalculationMode();
 function setBusy(on) {
   state.busy = on;
   $("calculate-btn").disabled = on;
-  $("calculate-btn").querySelector("span").textContent = on ? "در حال تحلیل…" : ($("calculation-mode").value === "target_weight" ? "محاسبه ضخامت از وزن هدف" : "محاسبه وزن");
+  const mode = $("calculation-mode").value;
+  $("calculate-btn").querySelector("span").textContent = on ? "در حال تحلیل…" : (mode === "target_weight" ? "محاسبه ضخامت از وزن هدف" : mode === "plate_dimensions" ? "محاسبه ابعاد پلاک" : "محاسبه وزن");
   ["dxf-file", "unit", "material", "thickness", "target-weight", "calculation-mode"].forEach((id) => { $(id).disabled = on; });
 }
 function geoPhase(phase) { gGeo.dataset.phase = phase; }
@@ -465,7 +468,8 @@ function countUp(el, value, digits, ms = 650) {
 }
 function fillResult(d) {
   $("empty-state").hidden = true; $("result").hidden = false;
-  const targetMode = d.mode === "target_weight";
+  const targetMode = d.mode === "target_weight" || d.mode === "plate_dimensions";
+  const plateMode = d.mode === "plate_dimensions";
   const m = state.materials[d.material_id];
   $("weight-material").textContent = bidi(m ? m.label + " · " + (m.kind_label || "") : d.material_id);
   $("thickness-value").textContent = nf(d.thickness_mm, 3);
@@ -474,6 +478,11 @@ function fillResult(d) {
   $("void-value").textContent = nf(d.void_area_mm2, 4);
   $("target-weight-result-row").hidden = !targetMode;
   $("target-weight-result").textContent = targetMode ? nf(d.target_weight_g, 4) : "—";
+  $("plate-dimensions-result-row").hidden = !plateMode;
+  $("plate-scale-result-row").hidden = !plateMode;
+  $("plate-dimensions-result").textContent = plateMode ? nf(d.width_mm, 3) + " × " + nf(d.height_mm, 3) : "—";
+  $("plate-scale-result").textContent = plateMode ? nf(d.scale_factor, 6) : "—";
+  $("download-scaled-dxf").hidden = !plateMode || !state.scaledDxf;
   $("result-file").textContent = d.file_name;
   $("result-unit").textContent = bidi(d.drawing_unit + " (" + (d.unit_source === "manual" ? "انتخاب دستی" : "از هدر فایل") + ") · ×" + nf(d.unit_to_mm, 6) + " → mm");
   $("contour-summary").textContent = "خارجی " + d.outer_count + " · حفره " + d.hole_count + (d.island_count ? " · جزیره " + d.island_count : "");
@@ -495,27 +504,35 @@ async function runAnalysis(event) {
   event.preventDefault(); if (state.busy) return;
   const err = $("form-error"); err.textContent = "";
   const file = state.file, material = $("material").value;
-  const targetMode = $("calculation-mode").value === "target_weight";
+  const mode = $("calculation-mode").value;
+  const targetMode = mode === "target_weight";
+  const plateMode = mode === "plate_dimensions";
   const thickness = Number($("thickness").value), targetWeight = Number($("target-weight").value);
   const fail = (m) => { err.textContent = m; log(m, "error"); };
   if (!file) return fail("ابتدا فایل DXF را انتخاب کنید.");
   if (!Number.isFinite(file.size) || file.size > MAX_FILE_BYTES) return fail("حجم فایل از سقف ۲۰ مگابایت بیشتر است.");
   if (!file.name.toLowerCase().endsWith(".dxf")) return fail("فقط فایل با پسوند DXF پذیرفته می‌شود.");
-  if (targetMode && (!Number.isFinite(targetWeight) || targetWeight <= 0)) return fail("وزن هدف باید عددی بزرگ‌تر از صفر باشد.");
+  if ((targetMode || plateMode) && (!Number.isFinite(targetWeight) || targetWeight <= 0)) return fail("وزن هدف باید عددی بزرگ‌تر از صفر باشد.");
   if (!targetMode && (!Number.isFinite(thickness) || thickness <= 0)) return fail("ضخامت باید عددی بزرگ‌تر از صفر باشد.");
   if (!material) return fail("جنس قطعه را انتخاب کنید.");
   if (state.geometry?.geometry_status === "empty") return fail("هندسهٔ قابل‌محاسبه‌ای در فایل نیست.");
   setBusy(true); hideResult(); resetStages();
   const t0 = performance.now(); setStage("read", "active"); setOps("busy", "در حال تحلیل…");
   const mat = state.materials[material];
-  const inputSummary = targetMode ? "وزن هدف " + nf(targetWeight, 4) + " g" : "ضخامت " + nf(thickness, 3) + " mm";
+  state.scaledDxf = null; $("download-scaled-dxf").hidden = true;
+  const inputSummary = targetMode ? "وزن هدف " + nf(targetWeight, 4) + " g" : plateMode ? "وزن هدف " + nf(targetWeight, 4) + " g · ضخامت " + nf(thickness, 3) + " mm" : "ضخامت " + nf(thickness, 3) + " mm";
   log("شروع تحلیل: " + file.name + " · " + inputSummary + " · ماده «" + (mat?.label || material) + "».");
   if (state.geometry) { geoPhase("draw"); gGeo.querySelectorAll(".c").forEach((p) => p.classList.add("pending")); }
   const body = new FormData(); body.append("file", file); body.append("material_id", material); body.append("unit_override", $("unit").value);
-  const endpoint = targetMode ? "/api/calculate-target" : "/api/calculate";
-  if (targetMode) body.append("target_weight_g", String(targetWeight)); else body.append("thickness_mm", String(thickness));
+  const endpoint = plateMode ? "/api/calculate-plate-target" : targetMode ? "/api/calculate-target" : "/api/calculate";
+  if (targetMode || plateMode) body.append("target_weight_g", String(targetWeight));
+  if (!targetMode) body.append("thickness_mm", String(thickness));
   let data;
-  try { data = await api(endpoint, { method: "POST", body }); if (targetMode) { data.thickness_mm = data.required_thickness_mm; data.weight_g = data.calculated_weight_g; } }
+  try {
+    data = await api(endpoint, { method: "POST", body });
+    if (targetMode) { data.thickness_mm = data.required_thickness_mm; data.weight_g = data.calculated_weight_g; }
+    if (plateMode) { data.weight_g = data.final_weight_g; state.scaledDxf = { name: data.output_file_name, base64: data.output_dxf_base64 }; }
+  }
   catch (error) { stageFailed(error.stage || "read", error.message); if (state.geometry) { geoPhase("fill"); gGeo.querySelectorAll(".c").forEach((p) => p.classList.remove("pending")); } err.textContent = error.message; log("تحلیل ناموفق بود: " + error.message, "error"); setBusy(false); return; }
   const remaining = Math.max(0, MIN_TOTAL_MS - (performance.now() - t0));
   const slot = REDUCED ? 0 : Math.max(70, remaining / STAGES.length);
@@ -530,7 +547,7 @@ async function runAnalysis(event) {
     contours: ["بسته " + data.closed_entities + " · مونتاژشده از قطعات باز " + data.assembled_contours + " · خارجی " + data.outer_count + " · حفره " + data.hole_count + " · جزیره " + data.island_count + (data.invalid_entities ? " · نامعتبر/ردشده " + data.invalid_entities : ""), T.assemble_ms, data.invalid_entities ? "warn" : "ok"],
     area: ["ناخالص " + nf(data.gross_area_mm2, 4) + " − حفره‌ها " + nf(data.void_area_mm2, 4) + " = خالص " + nf(data.area_mm2, 4) + " mm²", T.nesting_ms, "ok"],
     density: [(mat?.label || data.material_id) + " · " + nf(data.density_g_cm3, 4) + " g/cm³", T.density_ms, "ok"],
-    weight: targetMode ? ["وزن هدف " + nf(data.target_weight_g, 4) + " g · ضخامت لازم " + nf(data.required_thickness_mm, 4) + " mm · وزن محاسبه‌شده " + nf(data.calculated_weight_g, 4) + " g", T.target_weight_ms, "ok"] : ["حجم " + nf(data.volume_cm3, 6) + " cm³ · وزن " + nf(data.weight_g, 4) + " g", T.weight_ms, "ok"],
+    weight: targetMode ? ["وزن هدف " + nf(data.target_weight_g, 4) + " g · ضخامت لازم " + nf(data.required_thickness_mm, 4) + " mm · وزن محاسبه‌شده " + nf(data.calculated_weight_g, 4) + " g", T.target_weight_ms, "ok"] : plateMode ? ["وزن هدف " + nf(data.target_weight_g, 4) + " g · وزن DXF خروجی " + nf(data.final_weight_g, 4) + " g · ابعاد " + nf(data.width_mm, 3) + " × " + nf(data.height_mm, 3) + " mm", T.transform_ms, Math.abs(data.weight_difference_g) > 1e-6 ? "warn" : "ok"] : ["حجم " + nf(data.volume_cm3, 6) + " cm³ · وزن " + nf(data.weight_g, 4) + " g", T.weight_ms, "ok"],
     validate: [checksOk + "/" + (data.checks || []).length + " بررسی موفق · " + data.warnings.length + " هشدار", T.validation_ms, data.warnings.length || failedChecks.length ? "warn" : "ok"],
   };
   const geoEffect = { entities: () => revealPaths(slot), contours: async () => { if (state.geometry) geoPhase("roles"); await sleep(slot); }, area: async () => { if (state.geometry) geoPhase("fill"); await sleep(slot); } };
@@ -544,7 +561,7 @@ async function runAnalysis(event) {
     if (s.id === "validate") { data.warnings.forEach((w) => log(w, "warn")); failedChecks.forEach((c) => log("بررسی ناموفق: " + c.label, "error")); }
   }
   setOps("done", data.warnings.length ? "تحلیل کامل شد · " + data.warnings.length + " هشدار" : "تحلیل با موفقیت کامل شد", msText(performance.now() - t0));
-  const summary = targetMode ? "وزن هدف " + nf(data.target_weight_g, 4) + " g · ضخامت لازم " + nf(data.required_thickness_mm, 4) + " mm" : "وزن " + nf(data.weight_g, 4) + " g";
+  const summary = targetMode ? "وزن هدف " + nf(data.target_weight_g, 4) + " g · ضخامت لازم " + nf(data.required_thickness_mm, 4) + " mm" : plateMode ? "ابعاد نهایی " + nf(data.width_mm, 3) + " × " + nf(data.height_mm, 3) + " mm · وزن " + nf(data.final_weight_g, 4) + " g" : "وزن " + nf(data.weight_g, 4) + " g";
   log("نتیجه: " + summary + " · مساحت خالص " + nf(data.area_mm2, 4) + " mm² · " + total + " کانتور · چگالی " + nf(data.density_g_cm3, 4) + " g/cm³.", "ok");
   setBusy(false);
 }
@@ -774,3 +791,18 @@ renderStages(); renderLog(); renderComposition();
 loadMaterials(false);
 loadElements();
 loadCatalog();
+
+
+$("download-scaled-dxf").addEventListener("click", () => {
+  if (!state.scaledDxf?.base64) return;
+  const binary = atob(state.scaledDxf.base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const blob = new Blob([bytes], { type: "application/dxf" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url; anchor.download = state.scaledDxf.name;
+  document.body.append(anchor); anchor.click(); anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  log("فایل DXF مقیاس‌شده دانلود شد: " + state.scaledDxf.name, "ok");
+});

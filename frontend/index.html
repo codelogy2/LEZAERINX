@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a0b0c">
   <title>GoldDesign | تحلیل هندسه و برآورد وزن</title>
-  <link rel="stylesheet" href="/assets/css/main.css">
+  <link rel="stylesheet" href="/assets/css/main.css?v=2.4.0">
 </head>
 <body>
   <div class="shell">
@@ -15,7 +15,7 @@
         <h1>GoldDesign</h1>
         <p>تحلیل هندسه DXF و برآورد وزن قطعات فلزی</p>
       </div>
-      <div class="topbar-actions"><span class="local-tag" title="فایل‌ها فقط روی همین کامپیوتر پردازش می‌شوند">پردازش محلی · v2.3</span></div>
+      <div class="topbar-actions"><span class="local-tag" title="فایل‌ها فقط روی همین کامپیوتر پردازش می‌شوند">پردازش محلی · v2.4</span></div>
     </header>
 
     <div class="layout">
@@ -34,6 +34,7 @@
           <select id="calculation-mode" name="calculation_mode">
             <option value="thickness">محاسبه وزن بر اساس ضخامت ورق</option>
             <option value="target_weight">محاسبه ضخامت بر اساس وزن هدف</option>
+            <option value="plate_dimensions">محاسبه ابعاد پلاک از وزن هدف</option>
           </select>
           <div class="field-grid">
             <div id="thickness-field">
@@ -72,6 +73,8 @@
               <div><dt>ضخامت</dt><dd><b id="thickness-value" class="num-latin">—</b><i>mm</i></dd></div>
               <div><dt>چگالی</dt><dd><b id="density-value" class="num-latin">—</b><i>g/cm³</i></dd></div>
               <div id="target-weight-result-row" hidden><dt>وزن هدف</dt><dd><b id="target-weight-result" class="num-latin">—</b><i>g</i></dd></div>
+              <div id="plate-dimensions-result-row" hidden><dt>عرض × ارتفاع نهایی</dt><dd><b id="plate-dimensions-result" class="num-latin">—</b><i>mm</i></dd></div>
+              <div id="plate-scale-result-row" hidden><dt>ضریب تغییر اندازه</dt><dd><b id="plate-scale-result" class="num-latin">—</b><i>×</i></dd></div>
               <div><dt>مساحت ناخالص</dt><dd><b id="gross-value" class="num-latin">—</b><i>mm²</i></dd></div>
               <div><dt>مساحت حفره‌ها</dt><dd><b id="void-value" class="num-latin">—</b><i>mm²</i></dd></div>
             </dl>
@@ -82,6 +85,7 @@
               <div><dt>پهنهٔ نقشه</dt><dd id="result-bounds" class="num-latin">—</dd></div>
               <div><dt>موجودیت‌های نامعتبر</dt><dd id="result-invalid" class="num-latin">—</dd></div>
             </dl>
+            <button type="button" class="ghost-btn" id="download-scaled-dxf" hidden>دانلود DXF با ابعاد جدید</button>
             <div class="warn-box" id="warnings" hidden><strong>هشدارهای تحلیل</strong><ul id="warning-list"></ul></div>
           </div>
         </section>
@@ -226,9 +230,9 @@
       </div>
     </section>
 
-    <footer><span>GoldDesign 2.3</span><span>پردازش فایل‌ها به‌صورت محلی روی همین کامپیوتر انجام می‌شود. وزن، تخمینی است و جایگزین وزن‌کشی واقعی نیست.</span></footer>
+    <footer><span>GoldDesign 2.4</span><span>پردازش فایل‌ها به‌صورت محلی روی همین کامپیوتر انجام می‌شود. وزن، تخمینی است و جایگزین وزن‌کشی واقعی نیست.</span></footer>
   </div>
-  <script src="/assets/js/app.js" defer></script>
-  <script src="/assets/js/core-monitor.js" defer></script>
+  <script src="/assets/js/app.js?v=2.4.0" defer></script>
+  <script src="/assets/js/core-monitor.js?v=2.4.0" defer></script>
 </body>
 </html>
