@@ -1,4 +1,4 @@
-/* GoldDesign 2.3 — رابط صنعتی و مینیمال: گرافیتی، نقره‌ای، طلایی محدود، فیروزه‌ای فقط برای وضعیت تحلیل */
+/* GoldDesign 1.1 — رابط صنعتی و مینیمال: گرافیتی، نقره‌ای، طلایی محدود، فیروزه‌ای فقط برای وضعیت تحلیل */
 @font-face{font-family:GD-Noto;src:url("/assets/fonts/NotoSansArabic-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
 @font-face{font-family:GD-Noto;src:url("/assets/fonts/NotoSansArabic-SemiBold.ttf") format("truetype");font-weight:600 800;font-display:swap}
 @font-face{font-family:GD-Inter;src:url("/assets/fonts/Inter-Regular.otf") format("opentype");font-weight:400;font-display:swap}
@@ -310,4 +310,39 @@ footer{display:flex;justify-content:space-between;gap:12px;padding:16px 2px 0;co
   .site-footer{grid-template-columns:1fr 1fr;gap:12px}
   .footer-credits{grid-column:1/-1;grid-row:1;padding:0 0 12px;border:0;border-bottom:1px solid var(--line)}
   .footer-note{grid-column:1/-1;text-align:center}
+}
+
+
+/* ---------- لوگوی نهایی GoldDesign · v1.1 ---------- */
+.brand-logo-slot{
+  width:72px;
+  height:72px;
+  flex:0 0 72px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:visible;
+  border:0;
+  border-radius:0;
+  padding:0;
+  margin:0;
+  background:transparent;
+  position:relative;
+}
+.brand-logo-slot::before{content:none;display:none}
+.brand-logo-slot img{
+  display:block;
+  width:100%;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  object-fit:contain;
+  object-position:center;
+  border:0;
+  padding:0;
+  margin:0;
+  background:transparent;
+}
+@media(max-width:760px){
+  .brand-logo-slot{width:56px;height:56px;flex-basis:56px}
 }
