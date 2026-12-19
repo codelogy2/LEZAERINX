@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-
+import os
 from golddesign.api.routes.calculations import router as calculations_router
 from golddesign.api.routes.system import router as system_router
 from golddesign.api.routes.materials import router as materials_router, alloys_router
@@ -26,8 +26,11 @@ app.include_router(system_router)
 
 @app.get("/api/health", tags=["system"])
 def health():
-    return {"status": "ok", "application": "GoldDesign"}
-
+    return {
+        "status": "ok",
+        "application": "GoldDesign",
+        "instance_id": os.getenv("GOLDDESIGN_INSTANCE_ID", "")
+    }
 
 
 

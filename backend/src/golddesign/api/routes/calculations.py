@@ -9,10 +9,10 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
 from golddesign.core.area_calculator import DXFAreaError, analyze_dxf_geometry
-from golddesign.services.calculation import calculate_dxf_weight
 from golddesign.services.calculation import (
     calculate_dxf_weight,
     calculate_dxf_target_weight,
+    calculate_dxf_plate_target_dimensions,
 )
 router = APIRouter(prefix="/api", tags=["calculations"])
 MAX_DXF_SIZE = 20 * 1024 * 1024  # سقف فایل در نسخه محلی: ۲۰ مگابایت
@@ -285,5 +285,42 @@ async def calculate_target(
     finally:
         await file.close()
 
+        if temp_path:
+            temp_path.unlink(missing_ok=True)
+
+
+
+@router.post("/calculate-plate-target")
+async def calculate_plate_target(
+    file: UploadFile = File(...),
+    target_weight_g: float = Form(...),
+    thickness_mm: float = Form(...),
+    material_id: str = Form(...),
+    unit_override: str = Form(""),
+):
+    """وزن و ضخامت هدف را می‌گیرد، ابعاد متناسب را محاسبه و DXF مقیاس‌شده را برمی‌گرداند."""
+    content = await file.read(MAX_DXF_SIZE + 1)
+    temp_path = None
+    try:
+        filename = _validate_upload(file, content)
+        temp_path = _read_upload(content, filename)
+        result = calculate_dxf_plate_target_dimensions(
+            file_path=str(temp_path),
+            target_weight_g=target_weight_g,
+            thickness_mm=thickness_mm,
+            material_id=material_id,
+            unit_override=unit_override.strip() or None,
+        )
+        result["file_name"] = filename
+        return result
+    except (ValueError, DXFAreaError) as exc:
+        stage = getattr(exc, "stage", "read")
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+            headers={"X-GD-Stage": stage},
+        ) from exc
+    finally:
+        await file.close()
         if temp_path:
             temp_path.unlink(missing_ok=True)
